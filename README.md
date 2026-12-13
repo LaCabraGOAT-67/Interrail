@@ -1,2 +1,0 @@
-# Interrail
-Putiviajes
