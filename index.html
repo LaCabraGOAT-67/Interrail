@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f4ec" />
+    <meta name="description" content="El espacio de viaje para organizar vuestra aventura Interrail." />
+    <title>Rumbo — nuestro Interrail</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar" aria-label="Navegación principal">
+        <a class="brand" href="#inicio" aria-label="Rumbo, inicio"><span class="brand-mark">r.</span><span>rumbo<span class="brand-dot">.</span></span></a>
+        <div class="side-label">EL VIAJE</div>
+        <nav class="nav-list">
+          <a class="nav-item active" href="#inicio"><span class="nav-icon">⌂</span> Resumen</a>
+          <a class="nav-item" href="#ruta"><span class="nav-icon">↗</span> Transporte y ruta <span class="nav-count">01</span></a>
+          <a class="nav-item" href="#tesoreria"><span class="nav-icon">€</span> Tesorería</a>
+          <a class="nav-item" href="#turismo"><span class="nav-icon">✳</span> Turismo</a>
+          <a class="nav-item" href="#comida"><span class="nav-icon">⌁</span> Comida</a>
+          <a class="nav-item" href="#alojamiento"><span class="nav-icon">⌂</span> Alojamiento</a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="trip-mini"><div class="mini-icon">✦</div><div><strong>Un viaje, mil historias</strong><small>Hecho para compartir</small></div></div>
+          <div class="side-foot">VUESTRO ESPACIO DE VIAJE <span>✦</span></div>
+        </div>
+      </aside>
+
+      <main class="main" id="inicio">
+        <header class="topbar"><div class="breadcrumb">Mis viajes <span>/</span> <strong>Interrail con amigos</strong></div><div class="top-actions"><span class="saved"><i></i> Guardado en este dispositivo</span><button class="avatar" aria-label="Grupo de viaje">G</button></div></header>
+        <div class="content">
+          <section class="welcome"><div><div class="eyebrow"><span class="eyebrow-line"></span> EL VIAJE EMPIEZA AQUÍ</div><h1>La gran escapada<span class="period">.</span></h1><p class="intro">Un sitio para poner en orden las ideas, los planes y las ganas de salir.</p></div><button class="outline-button" id="shareButton"><span>↗</span> Compartir espacio</button></section>
+
+          <section class="hero-card" aria-label="Presentación del viaje">
+            <div class="hero-copy"><span class="hero-chip"><span>✦</span> AVENTURA EN CONSTRUCCIÓN</span><h2>Europa espera.<br /><em>Vosotros decidís el camino.</em></h2><p>Ciudades por descubrir, trenes que coger y recuerdos que todavía no existen. Empecemos a darles forma.</p><a class="hero-link" href="#ruta">Empieza por la ruta <span>→</span></a></div>
+            <div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="cloud cloud-one"></div><div class="cloud cloud-two"></div><div class="mountain far"></div><div class="mountain near"></div><div class="rail-line"></div><div class="train"><span></span><i></i><i></i><i></i></div><div class="hero-stamp">EL<br />VIAJE<br />ES VUESTRO</div></div>
+            <div class="hero-index">01 <span>—</span> EUROPA</div>
+          </section>
+
+          <section class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> VUESTRO TABLERO</div><h2>Todo el viaje, en un solo sitio</h2></div><div class="section-note">Cinco ideas para empezar.<br />Un montón de espacio para hacerlas vuestras.</div></section>
+          <section class="modules" aria-label="Apartados del viaje">
+            <a class="module-card route-card" id="ruta" href="#ruta-panel"><div class="module-top"><span class="module-icon icon-route">↗</span><span class="module-arrow">↗</span></div><div class="module-kicker">01 / MOVERSE</div><h3>Transporte<br />y ruta</h3><p>Ciudades, trenes, horarios y el recorrido que os llevará lejos.</p><div class="module-bottom"><span>Diseñar la ruta</span><span>→</span></div><div class="route-squiggle" aria-hidden="true">⌁</div></a>
+            <a class="module-card money-card" id="tesoreria" href="#tesoreria-panel"><div class="module-top"><span class="module-icon icon-money">€</span><span class="module-arrow">↗</span></div><div class="module-kicker">02 / PONER EN COMÚN</div><h3>Tesorería</h3><p>Presupuesto, gastos compartidos y cuentas claras para todos.</p><div class="module-bottom"><span>Organizar gastos</span><span>→</span></div><div class="money-graphic" aria-hidden="true">€</div></a>
+            <a class="module-card tourism-card" id="turismo" href="#turismo-panel"><div class="module-top"><span class="module-icon icon-tourism">✳</span><span class="module-arrow">↗</span></div><div class="module-kicker">03 / DESCUBRIR</div><h3>Turismo</h3><p>Lugares imprescindibles, planes espontáneos y entradas.</p><div class="module-bottom"><span>Guardar ideas</span><span>→</span></div><div class="tourism-sun" aria-hidden="true"></div></a>
+            <a class="module-card food-card" id="comida" href="#comida-panel"><div class="module-top"><span class="module-icon icon-food">⌁</span><span class="module-arrow">↗</span></div><div class="module-kicker">04 / SABOREAR</div><h3>Comida</h3><p>Restaurantes, mercados y esos platos que hay que probar.</p><div class="module-bottom"><span>Apuntar sitios</span><span>→</span></div><div class="food-graphic" aria-hidden="true">✳</div></a>
+            <a class="module-card stay-card" id="alojamiento" href="#alojamiento-panel"><div class="module-top"><span class="module-icon icon-stay">⌂</span><span class="module-arrow">↗</span></div><div class="module-kicker">05 / DESCANSAR</div><h3>Alojamiento</h3><p>Hostales, reservas, direcciones y noches bajo techo.</p><div class="module-bottom"><span>Buscar alojamiento</span><span>→</span></div><div class="stay-graphic" aria-hidden="true">⌂</div></a>
+          </section>
+
+          <section class="bottom-grid"><div class="next-card"><div><div class="eyebrow"><span class="eyebrow-line"></span> PRIMER PASO</div><h3>¿Por dónde empezamos?</h3><p>Elegid una ciudad que os haga ilusión y construid el viaje desde ahí.</p><a href="#ruta">Añadir la primera parada <span>→</span></a></div><div class="compass" aria-hidden="true"><span>N</span><div>✳</div><small>S</small></div></div><div class="check-card"><div class="check-head"><div><div class="eyebrow"><span class="eyebrow-line"></span> LISTA RÁPIDA</div><h3>Antes de arrancar</h3></div><span class="check-progress" id="checkProgress">0 / 4</span></div><div class="checklist" id="checklist"><label><input type="checkbox" /><span class="checkmark"></span><span>Elegir fechas aproximadas</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Decidir cuántos viajamos</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Fijar un presupuesto orientativo</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Hacer una lista de destinos soñados</span></label></div></div></section>
+          <footer class="footer"><span>Hecho con ganas de viajar <b>✳</b></span><span>RUMBO · INTERRAIL CON AMIGOS</span></footer>
+        </div>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>
