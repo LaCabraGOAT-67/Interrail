@@ -4,9 +4,9 @@ Una página estática en español para organizar un viaje Interrail en grupo. Re
 
 ## Ver la web
 
-Abre `index.html` en un navegador o sirve la carpeta con cualquier servidor estático. No necesita dependencias ni compilación.
+Abre `index.html` en un navegador o sirve la carpeta con cualquier servidor estático. No necesita compilación.
 
-La lista rápida guarda su progreso en el almacenamiento local del navegador. Los datos se guardan en el dispositivo donde se marca cada casilla.
+La lista rápida funciona sin iniciar sesión y guarda su progreso en el navegador. Para iniciar sesión con Google y sincronizar la lista de cada cuenta entre sus dispositivos, configura Firebase siguiendo [FIREBASE_SETUP.md](FIREBASE_SETUP.md) y añade los valores de la aplicación web en `firebase-config.js`.
 
 ## Publicar con GitHub Pages
 
