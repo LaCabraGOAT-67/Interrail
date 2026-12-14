@@ -137,6 +137,10 @@ function watchAccess() {
     const list = document.querySelector('#requestList');
     list.replaceChildren();
     for (const doc of snapshot.docs) {
+      if (doc.id === user.uid) {
+        firestore.deleteDoc(doc.ref).catch(() => message('No se pudo retirar tu solicitud duplicada. Inténtalo recargando.', true));
+        continue;
+      }
       const request = doc.data();
       if (request.status !== 'pending') continue;
       const element = row(request.name, request.email);
@@ -182,9 +186,14 @@ async function inspectInvitation() {
   if (!token) return;
   if (!joinDialog.open) joinDialog.showModal();
   try {
-    const { data } = await api({ action: 'inspectInvite', token });
-    document.querySelector('#joinStatus').textContent = `Te han invitado a ${data.name} con permiso «${roleNames[data.role]}». Envía la solicitud para que el propietario apruebe tu acceso.`;
     const requestButton = document.querySelector('#requestAccess');
+    requestButton.hidden = true;
+    const { data } = await api({ action: 'inspectInvite', token });
+    if (data.isOwner) {
+      document.querySelector('#joinStatus').textContent = 'Este viaje ya es tuyo. Como propietario, ya tienes acceso completo.';
+      return;
+    }
+    document.querySelector('#joinStatus').textContent = `Te han invitado a ${data.name} con permiso «${roleNames[data.role]}». Envía la solicitud para que el propietario apruebe tu acceso.`;
     requestButton.hidden = false;
     requestButton.onclick = async () => {
       requestButton.disabled = true;

@@ -45,9 +45,11 @@ export function tripStore(F, db, user) {
 
     if (data.action === 'createInvite') {
       const { trip } = await ownerTrip(data.tripId);
+      const email = (data.email || '').trim().toLowerCase();
+      if (email && email === user.email.toLowerCase()) fail('Ya eres el propietario de este viaje. Invita a otra persona.');
       const token = randomToken();
       await F.setDoc(F.doc(db, 'interrailInvites', token), { tripId: data.tripId, tripName: trip.name,
-        ownerUid: user.uid, email: (data.email || '').trim().toLowerCase(), role: data.role,
+        ownerUid: user.uid, email, role: data.role,
         active: true, expiresAt: Date.now() + 7 * 86400000, createdAt: F.serverTimestamp() });
       const url = new URL(location.origin + location.pathname);
       url.searchParams.set('invite', token);
@@ -56,11 +58,12 @@ export function tripStore(F, db, user) {
 
     if (data.action === 'inspectInvite') {
       const invite = await invitation(data.token);
-      return { data: { name: invite.tripName, role: invite.role, tripId: invite.tripId } };
+      return { data: { name: invite.tripName, role: invite.role, tripId: invite.tripId, isOwner: invite.ownerUid === user.uid } };
     }
 
     if (data.action === 'requestAccess') {
       const invite = await invitation(data.token);
+      if (invite.ownerUid === user.uid) fail('Ya eres el propietario. No necesitas solicitar acceso.');
       const ref = F.doc(db, 'interrailTrips', invite.tripId, 'requests', user.uid);
       const previous = await F.getDoc(ref);
       if (previous.exists()) {
@@ -75,6 +78,7 @@ export function tripStore(F, db, user) {
 
     if (data.action === 'approve' || data.action === 'reject') {
       const { ref } = await ownerTrip(data.tripId);
+      if (data.uid === user.uid) fail('No puedes aprobar ni cambiar tu propio acceso como propietario.');
       await F.runTransaction(db, async tx => {
         const trip = (await tx.get(ref)).data();
         const requestRef = F.doc(db, 'interrailTrips', data.tripId, 'requests', data.uid);
