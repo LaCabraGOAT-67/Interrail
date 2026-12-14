@@ -1,0 +1,15 @@
+// Dentro de match /databases/{database}/documents, antes de las dos llaves finales.
+match /interrailTrips/{trip}/planner/{item} {
+  function canPlan(roles) {
+    let journey = get(/databases/$(database)/documents/interrailTrips/$(trip)).data;
+    return request.auth != null && request.auth.token.email_verified == true
+      && request.auth.uid in journey.memberIds
+      && journey.members[request.auth.uid].role in roles;
+  }
+  allow read: if canPlan(['owner', 'editor', 'viewer']);
+  allow create, update: if canPlan(['owner', 'editor'])
+    && request.resource.data.keys().hasOnly(['json'])
+    && request.resource.data.json is string
+    && request.resource.data.json.size() <= 12000;
+  allow delete: if canPlan(['owner', 'editor']);
+}

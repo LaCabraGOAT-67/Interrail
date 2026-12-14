@@ -16,7 +16,14 @@ let stopRequests;
 let stopInvites;
 let backendReady = false;
 let generation = 0;
-let saveTimer;
+const progress = document.querySelector('#checkProgress');
+const boxes = [...document.querySelectorAll('#checklist input')];
+const share = document.querySelector('#shareButton');
+function renderChecklist(values) {
+  boxes.forEach((box, i) => { box.checked = values[i]; });
+  progress.textContent = values.filter(Boolean).length + ' / 4';
+}
+
 
 function message(text, error = false) {
   status.textContent = text;
@@ -31,19 +38,18 @@ function errorMessage(error) {
 }
 
 function cloudStatus(text) {
-  window.dispatchEvent(new CustomEvent('rumbo-cloud-status', { detail: { text } }));
-}
-
-function renderChecklist(checklist) {
-  window.dispatchEvent(new CustomEvent('rumbo-checklist-cloud', { detail: { checklist } }));
+  document.querySelector('#saveStatus').textContent = text;
 }
 
 function clearProject() {
-  clearTimeout(saveTimer);
-  saveTimer = null;
+  window.dispatchEvent(new Event('planner-clear'));
+  document.querySelector('#inviteLinkResult').hidden = true;
+  document.querySelector('#inviteLink').value = '';
+  document.querySelector('#inviteEmail').value = '';
+  message('');
   activeTrip = null;
-  document.querySelectorAll('#checklist input').forEach(input => { input.disabled = true; input.checked = false; });
-  document.querySelector('#checkProgress').textContent = '0 / 4';
+  boxes.forEach(input => { input.disabled = true; input.checked = false; });
+  progress.textContent = '0 / 4';
   document.querySelector('#tripRole').textContent = '';
 }
 
@@ -52,12 +58,12 @@ function selectProject(id) {
   const trip = tripList.find(item => item.id === id);
   if (!trip) { clearProject(); return; }
   activeTrip = trip;
-  window.dispatchEvent(new CustomEvent('interrail-project', { detail: { id: trip.id } }));
+  window.dispatchEvent(new CustomEvent('interrail-project', { detail: { trip, firestore, db, user } }));
   select.value = trip.id;
   const role = trip.members[user.uid]?.role;
   document.querySelector('#tripRole').textContent = roleNames[role];
-  document.querySelectorAll('#checklist input').forEach(input => { input.disabled = role === 'viewer'; });
-  if (!saveTimer) renderChecklist(trip.checklist);
+  boxes.forEach(input => { input.disabled = role === 'viewer'; });
+  renderChecklist(trip.checklist);
   cloudStatus(role === 'viewer' ? 'Solo lectura' : 'Sincronizado');
   const url = new URL(location.href);
   url.searchParams.set('trip', trip.id);
@@ -108,6 +114,11 @@ function watchAccess() {
   stopRequests?.();
   stopInvites?.();
   const owner = activeTrip?.ownerUid === user?.uid;
+  share.classList.toggle('invite',owner);
+  share.textContent = owner ? 'Invitar al viaje' : 'Miembros';
+  document.querySelector('#shareTitle').textContent = share.textContent;
+  document.querySelector('.share-intro').hidden = !owner;
+  for (const element of dialog.querySelectorAll('.share-divider, [for="linkRole"], #linkRole, #createInviteLink')) element.hidden = !owner;
   document.querySelector('#inviteForm').hidden = !owner;
   document.querySelector('#createInviteLink').disabled = !owner;
   document.querySelector('#newTrip').disabled = !backendReady;
@@ -217,7 +228,7 @@ window.addEventListener('interrail-ready', async event => {
     await api({ action: 'ensureTrip' });
     if (token !== generation) return;
     backendReady = true;
-    window.dispatchEvent(new Event('interrail-shared-active'));
+
     stopTrips?.();
     const query = firestore.query(firestore.collection(db, 'interrailTrips'), firestore.where('memberIds', 'array-contains', user.uid));
     stopTrips = firestore.onSnapshot(query, snapshot => {
@@ -232,13 +243,15 @@ window.addEventListener('interrail-ready', async event => {
         select.append(option);
       }
       const requested = new URL(location.href).searchParams.get('trip');
-      const id = previousId || requested;
+      const id = previousId || requested || user.uid;
       selectProject(tripList.some(trip => trip.id === id) ? id : tripList[0]?.id);
-      watchAccess();
+      if (previousId !== activeTrip?.id || dialog.open) watchAccess();
     }, error => { clearProject(); message(errorMessage(error), true); cloudStatus('No se pudo cargar el viaje'); });
     await inspectInvitation();
   } catch (error) {
+    if (token !== generation) return;
     backendReady = false;
+    document.querySelector('#view').textContent = 'No se pudo cargar el viaje. Comprueba tu conexión y recarga la página.';
     message(errorMessage(error), true);
     if (new URL(location.href).searchParams.has('invite')) {
       if (!joinDialog.open) joinDialog.showModal();
@@ -247,8 +260,12 @@ window.addEventListener('interrail-ready', async event => {
   }
 });
 
-window.addEventListener('rumbo-auth-changed', event => {
-  if (event.detail.uid) return;
+window.addEventListener('interrail-reset', () => {
+  select.replaceChildren();
+  tripList = [];
+  document.querySelector('#memberList').replaceChildren();
+  document.querySelector('#requestList').replaceChildren();
+  document.querySelector('#inviteList').replaceChildren();
   generation++;
   backendReady = false;
   stopTrips?.();
@@ -259,23 +276,29 @@ window.addEventListener('rumbo-auth-changed', event => {
   if (joinDialog.open) joinDialog.close();
 });
 
-window.addEventListener('rumbo-checklist-changed', event => {
-  if (!backendReady || !activeTrip) return;
-  if (!['owner', 'editor'].includes(activeTrip.members[user.uid]?.role)) return;
-  clearTimeout(saveTimer);
-  const tripId = activeTrip.id;
-  const accountUid = user.uid;
-  const checklist = event.detail;
-  cloudStatus('Sincronizando…');
-  saveTimer = setTimeout(async () => {
-    saveTimer = null;
-    if (user.uid !== accountUid || activeTrip?.id !== tripId) return;
-    try {
-      await firestore.updateDoc(firestore.doc(db, 'interrailTrips', tripId), { checklist, updatedAt: firestore.serverTimestamp() });
-      cloudStatus('Sincronizado');
-    } catch (error) { cloudStatus('Cambios sin sincronizar'); message(errorMessage(error), true); }
-  }, 400);
-});
+boxes.forEach((box, i) => box.addEventListener('change', async () => {
+  if (!activeTrip || !['owner', 'editor'].includes(activeTrip.members[user.uid]?.role)) return;
+  const id = activeTrip.id;
+  const checked = box.checked;
+  const ref = firestore.doc(db, 'interrailTrips', id);
+  box.disabled = true;
+  cloudStatus('Guardando…');
+  try {
+    await firestore.runTransaction(db, async tx => {
+      const checklist = (await tx.get(ref)).data().checklist;
+      checklist[i] = checked;
+      tx.update(ref, { checklist, updatedAt: firestore.serverTimestamp() });
+    });
+    if (activeTrip?.id === id) cloudStatus('Sincronizado');
+  } catch {
+    if (activeTrip?.id === id) {
+      renderChecklist(activeTrip.checklist);
+      cloudStatus('No se guardó el cambio');
+    }
+  } finally {
+    box.disabled = !activeTrip || activeTrip.members[user.uid]?.role === 'viewer';
+  }
+}));
 
 select.addEventListener('change', () => { selectProject(select.value); watchAccess(); });
 document.querySelector('#shareButton').addEventListener('click', () => {
@@ -317,7 +340,10 @@ document.querySelector('#newTrip').addEventListener('click', async event => {
     const url = new URL(location.href);
     url.searchParams.set('trip', result.data.tripId);
     history.replaceState(null, '', url);
-    selectProject(result.data.tripId);
+    if (tripList.some(trip => trip.id === result.data.tripId)) {
+      selectProject(result.data.tripId);
+      watchAccess();
+    } else activeTrip = null;
     message('Viaje creado.');
   } catch (error) { message(errorMessage(error), true); }
   finally { event.target.disabled = false; }

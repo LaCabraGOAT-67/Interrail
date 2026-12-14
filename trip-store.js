@@ -33,8 +33,8 @@ export function tripStore(F, db, user) {
       await F.runTransaction(db, async tx => {
         const existing = await tx.get(ref);
         if (existing.exists()) return;
-        const previous = await tx.get(F.doc(db, 'tripMembers', user.uid));
-        const old = previous.data()?.checklist;
+        const previous = data.action === 'ensureTrip' ? await tx.get(F.doc(db, 'tripMembers', user.uid)) : null;
+        const old = previous?.data()?.checklist;
         const checklist = Array.isArray(old) && old.length === 4 && old.every(value => typeof value === 'boolean') ? old : [false, false, false, false];
         tx.set(ref, { name: data.name || 'Interrail con amigos', ownerUid: user.uid,
           members: { [user.uid]: { role: 'owner', email: user.email, name: user.displayName || user.email } },
