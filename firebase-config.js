@@ -1,8 +1,7 @@
-// Add the configuration from your own Firebase Web app.
-// It contains public identifiers, not a service-account key or private secret.
+// Firebase Web app configuration for the project's Google sign-in.
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: "",
+  apiKey: "AIzaSyCZ2eEVtMLYFxN6PDbBvEyWRoMz7Er-6es",
+  authDomain: "ra3-centro-de-estudio.firebaseapp.com",
+  projectId: "ra3-centro-de-estudio",
+  appId: "1:294444283471:web:fd2821aca1ae58a01f9c3a",
 };

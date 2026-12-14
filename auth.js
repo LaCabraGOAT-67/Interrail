@@ -8,6 +8,7 @@ const accountLabel = document.querySelector('#accountLabel');
 const accountInitial = document.querySelector('#accountInitial');
 const accountPhoto = document.querySelector('#accountPhoto');
 const profile = document.querySelector('#accountProfile');
+const layout = document.querySelector('.layout');
 let firebaseAuth;
 let firestore;
 let authSdk;
@@ -22,6 +23,13 @@ let lastCloudValue = '';
 function setStatus(message, isError = false) {
   status.textContent = message;
   status.classList.toggle('error', isError);
+}
+
+function setGate(locked) {
+  document.body.classList.toggle('auth-locked', locked);
+  layout.inert = locked;
+  if (locked && !dialog.open) dialog.showModal();
+  if (!locked && dialog.open) dialog.close();
 }
 
 function setCloudStatus(message, isError = false) {
@@ -53,6 +61,9 @@ function validChecklist(value) {
 
 function showProfile(user) {
   const signedIn = Boolean(user);
+  document.querySelector('#accountIntro').textContent = signedIn
+    ? 'Tu lista se guarda en tu cuenta y puedes recuperarla en otros dispositivos.'
+    : 'Inicia sesión con Google para entrar y recuperar tu lista.';
   profile.hidden = !signedIn;
   googleButton.hidden = signedIn;
   signOutButton.hidden = !signedIn;
@@ -75,6 +86,7 @@ function showProfile(user) {
   accountPhoto.hidden = true;
   accountPhoto.removeAttribute('src');
   document.querySelector('#profilePhoto').hidden = true;
+  document.querySelector('#profileInitial').hidden = false;
   const photoUrl = user.photoURL;
   if (photoUrl && photoUrl.startsWith('https://')) {
     accountPhoto.onload = () => { accountPhoto.hidden = false; accountInitial.hidden = true; };
@@ -149,6 +161,7 @@ async function initialize() {
   if (ready) return true;
   const missing = ['apiKey', 'authDomain', 'projectId', 'appId'].filter(key => !firebaseConfig[key]);
   if (missing.length) {
+    document.body.classList.remove('auth-checking');
     setStatus('Falta conectar Firebase. Sigue FIREBASE_SETUP.md y añade la configuración de tu proyecto en firebase-config.js.');
     return false;
   }
@@ -164,37 +177,54 @@ async function initialize() {
     authSdk = authModule;
     firebaseAuth.languageCode = 'es';
     firestore = firestoreModule;
-    await authModule.setPersistence(firebaseAuth, authModule.browserLocalPersistence);
+    try {
+      await authModule.setPersistence(firebaseAuth, authModule.browserLocalPersistence);
+    } catch {
+      await authModule.setPersistence(firebaseAuth, authModule.browserSessionPersistence);
+    }
     ready = true;
     authModule.onAuthStateChanged(firebaseAuth, async user => {
       currentUser = user;
       showProfile(user);
       window.dispatchEvent(new CustomEvent('rumbo-auth-changed', { detail: { uid: user?.uid || null } }));
+      document.body.classList.remove('auth-checking');
       if (!user) {
+        setGate(true);
         stopWatching?.();
         stopWatching = null;
         cloudReady = false;
         checklistRef = null;
-        setStatus('Has cerrado la sesión. La lista local de este navegador se conserva.');
+        setStatus('Inicia sesión con Google para acceder al viaje.');
         setCloudStatus('Guardado en este dispositivo');
         return;
       }
-      if (dialog.open) setStatus('Sesión iniciada. Cargando tu lista…');
+      setGate(false);
+      setStatus('Sesión iniciada. Cargando tu lista…');
       await startCloudSync(user);
-    }, error => setStatus(describeError(error), true));
+    }, error => {
+      document.body.classList.remove('auth-checking');
+      setStatus(describeError(error), true);
+    });
     return true;
   } catch (error) {
+    document.body.classList.remove('auth-checking');
     setStatus(`No se pudo conectar con Firebase. ${describeError(error)}`, true);
     return false;
   }
 }
 
+dialog.close();
+dialog.showModal();
+initialize();
+
 document.querySelector('#accountToggle').addEventListener('click', async () => {
   if (!dialog.open) dialog.showModal();
   if (!ready && !currentUser) await initialize();
 });
-document.querySelector('#accountClose').addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+document.querySelector('#accountClose').addEventListener('click', () => { if (!document.body.classList.contains('auth-locked')) dialog.close(); });
+dialog.addEventListener('click', event => { if (event.target === dialog && !document.body.classList.contains('auth-locked')) dialog.close(); });
+dialog.addEventListener('cancel', event => { if (document.body.classList.contains('auth-locked')) event.preventDefault(); });
+dialog.addEventListener('close', () => { if (document.body.classList.contains('auth-locked') && !dialog.open) dialog.showModal(); });
 
 googleButton.addEventListener('click', async () => {
   if (!(await initialize())) return;

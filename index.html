@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
-    <div class="layout">
+  <body class="auth-locked auth-checking">
+    <div class="layout" inert>
       <aside class="sidebar" aria-label="Navegación principal">
         <a class="brand" href="#inicio" aria-label="Rumbo, inicio"><span class="brand-mark">r.</span><span>rumbo<span class="brand-dot">.</span></span></a>
         <div class="side-label">EL VIAJE</div>
@@ -55,13 +55,13 @@
         </div>
       </main>
     </div>
-    <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+    <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle" open>
       <button class="dialog-close" id="accountClose" type="button" aria-label="Cerrar">×</button>
       <div class="login-mark">r.</div><div class="eyebrow"><span class="eyebrow-line"></span> TU ESPACIO DE VIAJE</div>
       <h2 id="accountTitle">Viaja con tu cuenta</h2>
       <p class="account-intro" id="accountIntro">Inicia sesión con Google para guardar tu lista en tu cuenta y recuperarla en otros dispositivos.</p>
       <div class="account-profile" id="accountProfile" hidden><img id="profilePhoto" alt="" hidden /><span class="profile-initial" id="profileInitial">G</span><div><strong id="profileName"></strong><small id="profileEmail"></small></div></div>
-      <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+      <p class="auth-status" id="authStatus" role="status" aria-live="polite">Comprobando tu sesión…</p>
       <button class="google-button" id="googleSignIn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.47-4.73 7.16l7.5 5.82c4.38-4.04 7.27-10 7.27-17.45z"/><path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.2a24 24 0 0 0 0 21.58l7.98-6.2z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.5-5.82c-2.08 1.4-4.74 2.23-8.4 2.23-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.2C6.51 42.62 14.62 48 24 48z"/></svg> Continuar con Google</button>
       <button class="signout-button" id="signOut" type="button" hidden>Cerrar sesión</button>
       <p class="account-footnote">Cada cuenta guarda su propia lista. Tus datos no se comparten automáticamente con el resto del grupo.</p>
