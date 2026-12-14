@@ -19,6 +19,7 @@ let stopWatching = null;
 let saveTimer;
 let cloudReady = false;
 let lastCloudValue = '';
+let sharedTripActive = false;
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -182,11 +183,14 @@ async function initialize() {
     } catch {
       await authModule.setPersistence(firebaseAuth, authModule.browserSessionPersistence);
     }
+    await import('./sharing.js');
     ready = true;
     authModule.onAuthStateChanged(firebaseAuth, async user => {
+      sharedTripActive = false;
       currentUser = user;
+      document.querySelectorAll('#checklist input').forEach(input => { input.disabled = !user; });
       showProfile(user);
-      window.dispatchEvent(new CustomEvent('rumbo-auth-changed', { detail: { uid: user?.uid || null } }));
+      window.dispatchEvent(new CustomEvent('rumbo-auth-changed', { detail: { uid: user?.uid || null, email: user?.email || '', name: user?.displayName || '' } }));
       document.body.classList.remove('auth-checking');
       if (!user) {
         setGate(true);
@@ -201,6 +205,8 @@ async function initialize() {
       setGate(false);
       setStatus('Sesión iniciada. Cargando tu lista…');
       await startCloudSync(user);
+      if (firebaseAuth.currentUser?.uid !== user.uid) return;
+      window.dispatchEvent(new CustomEvent('interrail-ready', { detail: { user, auth: firebaseAuth, firestore } }));
     }, error => {
       document.body.classList.remove('auth-checking');
       setStatus(describeError(error), true);
@@ -248,8 +254,15 @@ signOutButton.addEventListener('click', async () => {
 });
 
 window.addEventListener('rumbo-checklist-changed', event => {
-  if (!currentUser || !cloudReady) return;
+  if (!currentUser || !cloudReady || sharedTripActive) return;
   clearTimeout(saveTimer);
   setCloudStatus('Sincronizando…');
   saveTimer = setTimeout(() => writeChecklist(event.detail), 450);
+});
+
+window.addEventListener('interrail-shared-active', () => {
+  sharedTripActive = true;
+  stopWatching?.();
+  stopWatching = null;
+  clearTimeout(saveTimer);
 });

@@ -1,4 +1,4 @@
-# Rumbo · Interrail con amigos
+# Interrail con amigos
 
 Una página estática en español para organizar un viaje Interrail en grupo. Reúne transporte y ruta, tesorería, turismo, comida y alojamiento, además de una lista rápida para los primeros preparativos.
 
@@ -11,3 +11,7 @@ La web pide iniciar sesión con Google antes de mostrar el viaje. La lista rápi
 ## Publicar con GitHub Pages
 
 El workflow de `.github/workflows/pages.yml` publica la web al subir cambios a `main`. En GitHub, configura **Settings → Pages → Build and deployment → Source: GitHub Actions** si el repositorio aún no tiene Pages configurado.
+
+## Compartir el viaje
+
+La interfaz permite invitar por correo o enlace, aprobar solicitudes y gestionar lectores y editores. Su activación requiere desplegar el servicio Firebase, añadir las reglas y conectar Resend. Consulta [COMPARTIR_SETUP.md](COMPARTIR_SETUP.md). El logotipo se ha obtenido de los recursos públicos de marca de Interrail.

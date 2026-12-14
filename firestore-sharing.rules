@@ -1,0 +1,25 @@
+// Add these blocks inside match /databases/{database}/documents.
+// Keep the existing rules for ra3Progress, iphone18Progress and tripMembers.
+match /interrailTrips/{tripId} {
+  function isMember() {
+    return request.auth != null && request.auth.uid in resource.data.memberIds;
+  }
+  allow read: if isMember();
+  allow update: if isMember()
+    && resource.data.members[request.auth.uid].role in ['owner', 'editor']
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checklist', 'updatedAt'])
+    && request.resource.data.checklist is list
+    && request.resource.data.checklist.size() == 4
+    && request.resource.data.checklist[0] is bool
+    && request.resource.data.checklist[1] is bool
+    && request.resource.data.checklist[2] is bool
+    && request.resource.data.checklist[3] is bool
+    && request.resource.data.updatedAt == request.time;
+  match /requests/{uid} {
+    allow read: if request.auth != null
+      && (request.auth.uid == uid || get(/databases/$(database)/documents/interrailTrips/$(tripId)).data.ownerUid == request.auth.uid);
+  }
+}
+match /interrailInvites/{inviteId} {
+  allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+}

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f4ec" />
     <meta name="description" content="El espacio de viaje para organizar vuestra aventura Interrail." />
-    <title>Rumbo — nuestro Interrail</title>
+    <link rel="icon" type="image/svg+xml" href="./interrail-mark.svg" />
+    <title>Interrail — nuestro viaje</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,7 +15,7 @@
   <body class="auth-locked auth-checking">
     <div class="layout" inert>
       <aside class="sidebar" aria-label="Navegación principal">
-        <a class="brand" href="#inicio" aria-label="Rumbo, inicio"><span class="brand-mark">r.</span><span>rumbo<span class="brand-dot">.</span></span></a>
+        <a class="brand" href="#inicio" aria-label="Interrail, inicio"><img src="./interrail-logo.svg" alt="Interrail" /></a>
         <div class="side-label">EL VIAJE</div>
         <nav class="nav-list">
           <a class="nav-item active" href="#inicio"><span class="nav-icon">⌂</span> Resumen</a>
@@ -31,9 +32,9 @@
       </aside>
 
       <main class="main" id="inicio">
-        <header class="topbar"><div class="breadcrumb">Mis viajes <span>/</span> <strong>Interrail con amigos</strong></div><div class="top-actions"><span class="saved" id="saveStatus"><i></i> Guardado en este dispositivo</span><button class="account-button" id="accountToggle" type="button"><img id="accountPhoto" alt="" hidden /><span id="accountInitial">↗</span><span id="accountLabel">Iniciar sesión</span></button></div></header>
+        <header class="topbar"><div class="breadcrumb"><label for="tripSelect">Viaje</label> <select id="tripSelect" aria-label="Seleccionar viaje"><option>Interrail con amigos</option></select><span id="tripRole"></span></div><div class="top-actions"><span class="saved" id="saveStatus"><i></i> Guardado en este dispositivo</span><button class="account-button" id="accountToggle" type="button"><img id="accountPhoto" alt="" hidden /><span id="accountInitial">↗</span><span id="accountLabel">Iniciar sesión</span></button></div></header>
         <div class="content">
-          <section class="welcome"><div><div class="eyebrow"><span class="eyebrow-line"></span> EL VIAJE EMPIEZA AQUÍ</div><h1>La gran escapada<span class="period">.</span></h1><p class="intro">Un sitio para poner en orden las ideas, los planes y las ganas de salir.</p></div><button class="outline-button" id="shareButton"><span>↗</span> Compartir espacio</button></section>
+          <section class="welcome"><div><div class="eyebrow"><span class="eyebrow-line"></span> EL VIAJE EMPIEZA AQUÍ</div><h1>La gran escapada<span class="period">.</span></h1><p class="intro">Un sitio para poner en orden las ideas, los planes y las ganas de salir.</p></div><button class="outline-button" id="shareButton"><span>↗</span> Invitar al viaje</button></section>
 
           <section class="hero-card" aria-label="Presentación del viaje">
             <div class="hero-copy"><span class="hero-chip"><span>✦</span> AVENTURA EN CONSTRUCCIÓN</span><h2>Europa espera.<br /><em>Vosotros decidís el camino.</em></h2><p>Ciudades por descubrir, trenes que coger y recuerdos que todavía no existen. Empecemos a darles forma.</p><a class="hero-link" href="#ruta">Empieza por la ruta <span>→</span></a></div>
@@ -51,22 +52,43 @@
           </section>
 
           <section class="bottom-grid"><div class="next-card"><div><div class="eyebrow"><span class="eyebrow-line"></span> PRIMER PASO</div><h3>¿Por dónde empezamos?</h3><p>Elegid una ciudad que os haga ilusión y construid el viaje desde ahí.</p><a href="#ruta">Añadir la primera parada <span>→</span></a></div><div class="compass" aria-hidden="true"><span>N</span><div>✳</div><small>S</small></div></div><div class="check-card"><div class="check-head"><div><div class="eyebrow"><span class="eyebrow-line"></span> LISTA RÁPIDA</div><h3>Antes de arrancar</h3></div><span class="check-progress" id="checkProgress">0 / 4</span></div><div class="checklist" id="checklist"><label><input type="checkbox" /><span class="checkmark"></span><span>Elegir fechas aproximadas</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Decidir cuántos viajamos</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Fijar un presupuesto orientativo</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Hacer una lista de destinos soñados</span></label></div></div></section>
-          <footer class="footer"><span>Hecho con ganas de viajar <b>✳</b></span><span>RUMBO · INTERRAIL CON AMIGOS</span></footer>
+          <footer class="footer"><span>Hecho con ganas de viajar <b>✳</b></span><span>INTERRAIL CON AMIGOS</span></footer>
         </div>
       </main>
     </div>
     <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle" open>
       <button class="dialog-close" id="accountClose" type="button" aria-label="Cerrar">×</button>
-      <div class="login-mark">r.</div><div class="eyebrow"><span class="eyebrow-line"></span> TU ESPACIO DE VIAJE</div>
+      <img class="login-logo" src="./interrail-logo.svg" alt="Interrail" /><div class="eyebrow"><span class="eyebrow-line"></span> TU ESPACIO DE VIAJE</div>
       <h2 id="accountTitle">Viaja con tu cuenta</h2>
       <p class="account-intro" id="accountIntro">Inicia sesión con Google para guardar tu lista en tu cuenta y recuperarla en otros dispositivos.</p>
       <div class="account-profile" id="accountProfile" hidden><img id="profilePhoto" alt="" hidden /><span class="profile-initial" id="profileInitial">G</span><div><strong id="profileName"></strong><small id="profileEmail"></small></div></div>
       <p class="auth-status" id="authStatus" role="status" aria-live="polite">Comprobando tu sesión…</p>
       <button class="google-button" id="googleSignIn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.47-4.73 7.16l7.5 5.82c4.38-4.04 7.27-10 7.27-17.45z"/><path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.2a24 24 0 0 0 0 21.58l7.98-6.2z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.5-5.82c-2.08 1.4-4.74 2.23-8.4 2.23-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.2C6.51 42.62 14.62 48 24 48z"/></svg> Continuar con Google</button>
       <button class="signout-button" id="signOut" type="button" hidden>Cerrar sesión</button>
-      <p class="account-footnote">Cada cuenta guarda su propia lista. Tus datos no se comparten automáticamente con el resto del grupo.</p>
+      <p class="account-footnote">Comparte tu viaje con amigos y decide quién puede verlo o editarlo.</p>
     </dialog>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="share-dialog" id="shareDialog" aria-labelledby="shareTitle">
+      <button class="dialog-close" id="shareClose" type="button" aria-label="Cerrar">×</button>
+      <div class="eyebrow"><span class="eyebrow-line"></span> INTERRAIL CON AMIGOS</div>
+      <h2 id="shareTitle">Invitar al viaje</h2>
+      <p class="share-intro">Añade a tus amigos por correo o crea un enlace para que soliciten acceso.</p>
+      <form id="inviteForm">
+        <label for="inviteEmail">Correo electrónico</label>
+        <input id="inviteEmail" type="email" autocomplete="email" placeholder="amigo@gmail.com" required />
+        <label for="inviteRole">Permiso</label>
+        <select id="inviteRole"><option value="editor">Puede editar</option><option value="viewer">Solo ver</option></select>
+        <button class="primary-action" type="submit">Crear invitación por correo</button>
+      </form>
+      <button class="secondary-action" id="newTrip" type="button">Crear otro viaje</button><div class="share-divider"><span>O comparte un enlace</span></div>
+      <label for="linkRole">Permiso del enlace</label>
+      <select id="linkRole"><option value="viewer">Solo ver</option><option value="editor">Puede editar</option></select>
+      <button class="secondary-action" id="createInviteLink" type="button">Crear enlace de invitación</button>
+      <div class="invite-link-result" id="inviteLinkResult" hidden><input id="inviteLink" readonly aria-label="Enlace de invitación" /><button id="copyInviteLink" type="button">Copiar</button></div>
+      <p class="share-status" id="shareStatus" role="status" aria-live="polite"></p>
+      <section id="activeInvites" hidden><h3>Enlaces activos</h3><div id="inviteList"></div></section><section class="pending-requests" id="pendingRequests" hidden><h3>Solicitudes de acceso</h3><div id="requestList"></div></section>
+      <section class="members-section" id="membersSection" hidden><h3>Personas invitadas</h3><div id="memberList"></div></section>
+    </dialog>
+    <dialog class="share-dialog" id="joinDialog" aria-labelledby="joinTitle"><h2 id="joinTitle">Unirte al viaje</h2><p id="joinStatus" role="status">Comprobando invitación…</p><button class="primary-action" id="requestAccess" type="button" hidden>Solicitar acceso</button><button class="secondary-action" id="joinClose" type="button">Cerrar</button></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js"></script>
     <script type="module" src="./auth.js"></script>
   </body>

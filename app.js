@@ -3,7 +3,8 @@ const progress = document.querySelector('#checkProgress');
 const toast = document.querySelector('#toast');
 let toastTimer;
 let currentUid = null;
-const storageKey = () => currentUid ? `rumbo-checklist:${currentUid}` : 'rumbo-checklist';
+let currentProject = null;
+const storageKey = () => currentProject ? `interrail-trip:${currentProject}` : currentUid ? `rumbo-checklist:${currentUid}` : 'rumbo-checklist';
 
 function saveChecklist() {
   const checklist = boxes.map(box => box.checked);
@@ -22,6 +23,7 @@ saveChecklist();
 boxes.forEach(box => box.addEventListener('change', saveChecklist));
 
 window.addEventListener('rumbo-auth-changed', event => {
+  currentProject = null;
   currentUid = event.detail?.uid || null;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey()) || '[]');
@@ -44,18 +46,6 @@ window.addEventListener('rumbo-cloud-status', event => {
   status.innerHTML = `<i></i> ${event.detail?.text || 'Guardado en este dispositivo'}`;
 });
 
-document.querySelector('#shareButton').addEventListener('click', async () => {
-  const message = '¡Vamos a organizar nuestro Interrail!';
-  try {
-    if (navigator.share) await navigator.share({ title: document.title, text: message, url: location.href });
-    else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(location.href);
-      showToast('Enlace copiado. ¡Compártelo con el grupo!');
-    } else showToast('Copia el enlace de la barra del navegador para compartirlo.');
-  } catch (error) {
-    if (error.name !== 'AbortError') showToast('No se pudo compartir ahora. Prueba copiando el enlace.');
-  }
-});
 
 function showToast(message) {
   toast.textContent = message;
@@ -63,3 +53,7 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
 }
+
+window.addEventListener('interrail-project', event => {
+  currentProject = event.detail.id;
+});
