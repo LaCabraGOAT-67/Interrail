@@ -14,4 +14,4 @@ El workflow de `.github/workflows/pages.yml` publica la web al subir cambios a `
 
 ## Compartir el viaje
 
-La interfaz permite invitar por correo o enlace, aprobar solicitudes y gestionar lectores y editores. Su activación requiere desplegar el servicio Firebase, añadir las reglas y conectar Resend. Consulta [COMPARTIR_SETUP.md](COMPARTIR_SETUP.md). El logotipo se ha obtenido de los recursos públicos de marca de Interrail.
+La interfaz permite crear enlaces de invitación, aprobar solicitudes y gestionar lectores y editores. Funciona con el plan Spark de Firebase dentro de sus cuotas gratuitas. Añade el bloque `firestore-sharing.rules` a las reglas existentes del proyecto como explica [COMPARTIR_SETUP.md](COMPARTIR_SETUP.md). El logotipo se ha obtenido de los recursos públicos de marca de Interrail.

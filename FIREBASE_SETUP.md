@@ -28,3 +28,5 @@ service cloud.firestore {
 ```
 
 Las reglas restringen cada cuenta a su propio documento `tripMembers/{uid}`. La página solicita iniciar sesión antes de mostrar el viaje.
+
+Para activar los proyectos compartidos, añade además el bloque `firestore-sharing.rules` según [COMPARTIR_SETUP.md](COMPARTIR_SETUP.md).

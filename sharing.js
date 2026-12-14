@@ -1,4 +1,4 @@
-import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
+import { tripStore } from './trip-store.js';
 
 const dialog = document.querySelector('#shareDialog');
 const joinDialog = document.querySelector('#joinDialog');
@@ -24,8 +24,8 @@ function message(text, error = false) {
 }
 
 function errorMessage(error) {
-  if (['functions/not-found', 'functions/unavailable', 'functions/internal'].includes(error.code)) {
-    return 'Las invitaciones necesitan activar el servicio de Firebase. Consulta COMPARTIR_SETUP.md en el repositorio.';
+  if (error.code === 'permission-denied') {
+    return 'Firebase necesita las reglas de viajes compartidos. Añade el bloque firestore-sharing.rules que está en el repositorio.';
   }
   return error.message || 'No se pudo completar la operación.';
 }
@@ -143,7 +143,7 @@ function watchAccess() {
       const permission = roleSelect(request.role);
       element.append(permission, button('Aprobar', async () => {
         const result = await api({ action: 'approve', tripId, uid: doc.id, role: permission.value });
-        message(result.data.emailSent ? 'Acceso aprobado y correo enviado.' : 'Acceso aprobado. El correo no pudo enviarse.');
+        message('Acceso aprobado. El viaje aparecerá en la cuenta de esa persona.');
       }), button('Rechazar', () => api({ action: 'reject', tripId, uid: doc.id }), 'danger'));
       list.append(element);
     }
@@ -173,7 +173,7 @@ async function createInvite(email) {
   document.querySelector('#inviteLink').value = result.data.url;
   document.querySelector('#inviteLinkResult').hidden = false;
   message(email
-    ? (result.data.emailSent ? 'Invitación enviada por correo. También puedes copiar su enlace.' : 'Invitación creada. El correo no pudo enviarse. Copia el enlace para compartirlo.')
+    ? 'Enlace creado para ese correo. Cópialo y envíaselo por el medio que prefieras.'
     : 'Enlace creado. Cada persona deberá iniciar sesión y solicitar acceso. Caduca en 7 días.');
 }
 
@@ -190,9 +190,7 @@ async function inspectInvitation() {
       requestButton.disabled = true;
       try {
         const result = await api({ action: 'requestAccess', token });
-        document.querySelector('#joinStatus').textContent = result.data.emailSent
-          ? 'Solicitud enviada. Hemos avisado al propietario por correo. Cuando apruebe tu acceso, el viaje aparecerá en el selector.'
-          : 'Solicitud registrada en la web. El aviso por correo no se ha enviado. El propietario puede aprobarla desde Invitar al viaje.';
+        document.querySelector('#joinStatus').textContent = 'Solicitud registrada. El propietario la verá en Invitar al viaje. Cuando la apruebe, el viaje aparecerá en tu selector.';
         requestButton.hidden = true;
       } catch (error) { document.querySelector('#joinStatus').textContent = errorMessage(error); }
       finally { requestButton.disabled = false; }
@@ -205,7 +203,7 @@ window.addEventListener('interrail-ready', async event => {
   user = event.detail.user;
   firestore = event.detail.firestore;
   db = firestore.getFirestore(event.detail.auth.app);
-  api = httpsCallable(getFunctions(event.detail.auth.app, 'europe-west1'), 'manageTrip');
+  api = tripStore(firestore, db, user);
   try {
     await api({ action: 'ensureTrip' });
     if (token !== generation) return;
@@ -274,7 +272,7 @@ select.addEventListener('change', () => { selectProject(select.value); watchAcce
 document.querySelector('#shareButton').addEventListener('click', () => {
   dialog.showModal();
   if (backendReady) watchAccess();
-  else message('Para activar las invitaciones, falta desplegar el servicio de Firebase indicado en COMPARTIR_SETUP.md.', true);
+  else message('Para activar las invitaciones, falta añadir las reglas de viajes compartidos en Firebase.', true);
 });
 document.querySelector('#shareClose').addEventListener('click', () => dialog.close());
 document.querySelector('#joinClose').addEventListener('click', () => {
@@ -304,7 +302,9 @@ document.querySelector('#copyInviteLink').addEventListener('click', async () => 
 document.querySelector('#newTrip').addEventListener('click', async event => {
   event.target.disabled = true;
   try {
-    const result = await api({ action: 'createTrip' });
+    const name = prompt('Nombre del nuevo viaje', 'Interrail con amigos');
+    if (!name?.trim()) return;
+    const result = await api({ action: 'createTrip', name: name.trim().slice(0, 100) });
     const url = new URL(location.href);
     url.searchParams.set('trip', result.data.tripId);
     history.replaceState(null, '', url);

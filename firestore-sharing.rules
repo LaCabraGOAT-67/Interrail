@@ -1,25 +1,90 @@
 // Add these blocks inside match /databases/{database}/documents.
-// Keep the existing rules for ra3Progress, iphone18Progress and tripMembers.
+// Keep ra3Progress, iphone18Progress and tripMembers as they are.
+function interrailSignedIn() {
+  return request.auth != null && request.auth.token.email_verified == true;
+}
 match /interrailTrips/{tripId} {
-  function isMember() {
-    return request.auth != null && request.auth.uid in resource.data.memberIds;
+  function ownNamespace() {
+    return tripId == request.auth.uid || tripId.matches(request.auth.uid + '_[a-f0-9]{32}');
   }
-  allow read: if isMember();
-  allow update: if isMember()
+  function owner() {
+    return interrailSignedIn() && resource.data.ownerUid == request.auth.uid;
+  }
+  function validChecklist() {
+    let value = request.resource.data.checklist;
+    return value is list && value.size() == 4
+      && value[0] is bool && value[1] is bool && value[2] is bool && value[3] is bool;
+  }
+  allow get: if interrailSignedIn() && (ownNamespace() || request.auth.uid in resource.data.memberIds);
+  allow list: if interrailSignedIn() && request.auth.uid in resource.data.memberIds;
+  allow create: if interrailSignedIn() && ownNamespace()
+    && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'members', 'memberIds', 'checklist', 'createdAt', 'updatedAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.name is string && request.resource.data.name.size() <= 100
+    && request.resource.data.memberIds == [request.auth.uid]
+    && request.resource.data.members.keys().hasOnly([request.auth.uid])
+    && request.resource.data.members[request.auth.uid].role == 'owner'
+    && request.resource.data.members[request.auth.uid].email == request.auth.token.email
+    && validChecklist()
+    && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+  allow update: if owner()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
+    && request.resource.data.members[request.auth.uid] == resource.data.members[request.auth.uid]
+    && request.auth.uid in request.resource.data.memberIds
+    && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 50
+    && request.resource.data.members is map && request.resource.data.members.size() <= 50;
+  allow update: if interrailSignedIn() && request.auth.uid in resource.data.memberIds
     && resource.data.members[request.auth.uid].role in ['owner', 'editor']
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checklist', 'updatedAt'])
-    && request.resource.data.checklist is list
-    && request.resource.data.checklist.size() == 4
-    && request.resource.data.checklist[0] is bool
-    && request.resource.data.checklist[1] is bool
-    && request.resource.data.checklist[2] is bool
-    && request.resource.data.checklist[3] is bool
-    && request.resource.data.updatedAt == request.time;
+    && validChecklist() && request.resource.data.updatedAt == request.time;
+
   match /requests/{uid} {
-    allow read: if request.auth != null
-      && (request.auth.uid == uid || get(/databases/$(database)/documents/interrailTrips/$(tripId)).data.ownerUid == request.auth.uid);
+    function tripOwner() {
+      return interrailSignedIn() && get(/databases/$(database)/documents/interrailTrips/$(tripId)).data.ownerUid == request.auth.uid;
+    }
+    function validRequest() {
+      let value = request.resource.data;
+      let invite = get(/databases/$(database)/documents/interrailInvites/$(value.inviteId)).data;
+      return interrailSignedIn() && request.auth.uid == uid
+        && value.keys().hasOnly(['uid', 'email', 'name', 'role', 'status', 'inviteId', 'createdAt'])
+        && value.uid == uid && value.email == request.auth.token.email
+        && value.name is string && value.name.size() <= 200
+        && value.status == 'pending' && value.createdAt == request.time
+        && invite.active == true && invite.expiresAt > request.time.toMillis()
+        && invite.tripId == tripId && value.role == invite.role
+        && (invite.email == '' || invite.email == request.auth.token.email.lower());
+    }
+    allow read: if interrailSignedIn() && (request.auth.uid == uid || tripOwner());
+    allow create: if validRequest();
+    allow update: if tripOwner()
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+      && request.resource.data.status in ['approved', 'rejected'];
+    allow update: if resource.data.status == 'rejected'
+      && request.resource.data.inviteId != resource.data.inviteId && validRequest();
+    allow delete: if tripOwner();
   }
 }
 match /interrailInvites/{inviteId} {
-  allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+  function inviteOwner() {
+    return interrailSignedIn() && resource.data.ownerUid == request.auth.uid;
+  }
+  allow get: if inviteOwner() || (interrailSignedIn()
+    && resource.data.active == true && resource.data.expiresAt > request.time.toMillis()
+    && (resource.data.email == '' || resource.data.email == request.auth.token.email.lower()));
+  allow list: if inviteOwner();
+  allow create: if interrailSignedIn()
+    && inviteId.matches('[a-f0-9]{64}')
+    && request.resource.data.keys().hasOnly(['tripId', 'tripName', 'ownerUid', 'email', 'role', 'active', 'expiresAt', 'createdAt'])
+    && get(/databases/$(database)/documents/interrailTrips/$(request.resource.data.tripId)).data.ownerUid == request.auth.uid
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.tripName is string && request.resource.data.tripName.size() <= 100
+    && request.resource.data.email is string && request.resource.data.email.size() <= 254
+    && request.resource.data.role in ['viewer', 'editor']
+    && request.resource.data.active == true
+    && request.resource.data.createdAt == request.time
+    && request.resource.data.expiresAt > request.time.toMillis()
+    && request.resource.data.expiresAt <= request.time.toMillis() + 604860000;
+  allow update: if inviteOwner()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+    && request.resource.data.active == false;
 }
