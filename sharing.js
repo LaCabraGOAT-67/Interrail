@@ -384,13 +384,6 @@ document.querySelector('#shareButton').addEventListener('click', () => {
 });
 document.querySelector('#shareClose').addEventListener('click', () => dialog.close());
 joinDialog.addEventListener('cancel',e=>e.preventDefault());
-document.querySelector('#joinClose').onclick = ()=>{
-  const url = new URL(location.href);
-  url.searchParams.delete('invite');
-  url.searchParams.set('trip',user.uid);
-  url.hash='inicio';
-  location.replace(url.href);
-};
 document.querySelector('#inviteForm').addEventListener('submit', async event => {
   event.preventDefault();
   const submit = event.submitter;

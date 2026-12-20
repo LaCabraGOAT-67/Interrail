@@ -103,7 +103,7 @@ async function initialize() {
     } catch {
       await authModule.setPersistence(firebaseAuth, authModule.browserSessionPersistence);
     }
-    await import('./sharing.js?v=roles4');
+    await import('./sharing.js?v=gate5');
     ready = true;
     authModule.onAuthStateChanged(firebaseAuth, async user => {
       currentUser = user;
