@@ -21,9 +21,9 @@ const tips = {
   tesoreria:'En países con otra divisa, elegid pagar en moneda local y registrad aquí el importe final en euros.'
 };
 const photos = [
-  ['tren','Viaducto de Landwasser, Suiza','Champer','GlacierLandwasser.jpg','by-sa/3.0'],
+  ['budapest','Budapest, Hungría','Jakub Hałun','20190503_Hungarian_Parliament_Building_1814_2263_DxO.jpg','by-sa/4.0'],
   ['praga','Praga, Chequia','Moyan Brenn','Prague_(6365119737).jpg','by/2.0'],
-  ['nyhavn','Nyhavn, Dinamarca','Jakub Hałun','Nyhavn,_Copenhagen,_20220616_1930_6610.jpg','by-sa/4.0']
+  ['nyhavn','Copenhague, Dinamarca','Jakub Hałun','Nyhavn,_Copenhagen,_20220616_1930_6610.jpg','by-sa/4.0']
 ];
 const source = p => '<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:'+p[3]+'">'+p[2]+'</a> · <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/'+p[4]+'/">CC '+p[4].replace('/',' ').toUpperCase()+'</a>';
 let slide = 0;
