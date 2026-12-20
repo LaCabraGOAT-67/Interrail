@@ -1,4 +1,4 @@
-import {mountAssistant,forgetAssistant,tripContext} from './assistant.js';
+import {mountAssistant,forgetAssistant,tripContext} from './assistant.js?v=free2';
 import {original, cities, schedule, locate, transport} from './routes.js';
 import {openPlan} from './planner.js';
 
@@ -43,7 +43,7 @@ $('nav').innerHTML = Object.entries(sections).map(([id,[label,img]])=>`<a href="
 const edit = $('#edit');
 const view = $('#view');
 const prep = $('#preparations');
-let account, plan, trip, uid, section, settings, route, stops, editable, entries, count, timer;
+let plan, trip, uid, section, settings, route, stops, editable, entries, count, timer;
 function notify(text) {
   $('#toast').textContent = text;
   $('#toast').classList.add('show');
@@ -52,7 +52,6 @@ function notify(text) {
 }
 function clear() {
   forgetAssistant();
-  account=null;
   plan?.close();
   plan = trip = null;
   edit.close();
@@ -69,7 +68,6 @@ window.addEventListener('interrail-project',({detail})=>{
     clear();
     plan = openPlan(detail,render);
   }
-  account=detail.user;
   trip = detail.trip;
   uid = detail.user.uid;
   render();
@@ -117,7 +115,7 @@ function render() {
   if (section==='asistente') {
     view.innerHTML='<div id="assistant"></div>';
     const checklist=Object.fromEntries([...prep.querySelectorAll('label')].map((el,i)=>[el.textContent.trim(),trip.checklist[i]]));
-    mountAssistant($('#assistant'),account,trip,tripContext({stops,count,settings,entries,budget:budget(),route,items:plan.items,checklist,departments,sections}));
+    mountAssistant($('#assistant'),tripContext({stops,count,settings,entries,budget:budget(),route,items:plan.items,checklist,departments,sections}));
     return;
   }
   const content = section==='inicio' ? home() : section==='ruta' ? itinerary() : section==='tesoreria' ? treasury() : section==='equipo' ? team() : places();
