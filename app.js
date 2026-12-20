@@ -1,3 +1,4 @@
+import {mountAssistant,forgetAssistant,tripContext} from './assistant.js';
 import {original, cities, schedule, locate, transport} from './routes.js';
 import {openPlan} from './planner.js';
 
@@ -11,7 +12,7 @@ const date = d => d?.toLocaleDateString('es-ES',{day:'numeric', month:'short',ti
 const sections = {
   inicio:['Resumen','layout-dashboard'], ruta:['Transporte y ruta','train-front'],
   tesoreria:['Tesorería','wallet'], turismo:['Turismo','compass'],
-  comida:['Comida','utensils'], alojamiento:['Alojamiento','bed-double'], equipo:['Equipo','users-round']
+  comida:['Comida','utensils'], alojamiento:['Alojamiento','bed-double'], equipo:['Equipo','users-round'], asistente:['Asistente IA','sparkles']
 };
 const tips = {
   ruta:'Comprueba en Rail Planner los horarios y suplementos. Para trayectos de menos de 20–25 €, comparad el billete suelto con gastar un día del pase.',
@@ -42,7 +43,7 @@ $('nav').innerHTML = Object.entries(sections).map(([id,[label,img]])=>`<a href="
 const edit = $('#edit');
 const view = $('#view');
 const prep = $('#preparations');
-let plan, trip, uid, section, settings, route, stops, editable, entries, count, timer;
+let account, plan, trip, uid, section, settings, route, stops, editable, entries, count, timer;
 function notify(text) {
   $('#toast').textContent = text;
   $('#toast').classList.add('show');
@@ -50,6 +51,8 @@ function notify(text) {
   timer = setTimeout(()=>$('#toast').classList.remove('show'),3500);
 }
 function clear() {
+  forgetAssistant();
+  account=null;
   plan?.close();
   plan = trip = null;
   edit.close();
@@ -66,6 +69,7 @@ window.addEventListener('interrail-project',({detail})=>{
     clear();
     plan = openPlan(detail,render);
   }
+  account=detail.user;
   trip = detail.trip;
   uid = detail.user.uid;
   render();
@@ -110,6 +114,12 @@ function render() {
   if (['error','offline'].includes(plan.mode)) notice = '<aside>No se pudo sincronizar el plan. Comprueba tu conexión y recarga.</aside>';
   if (role==='viewer') notice+='<aside>Solo lectura · Puedes consultar este viaje, pero no editarlo.</aside>';
   if (route==='Ruta personalizada' && ['tesoreria','inicio','ruta'].includes(section)) notice+='<aside>Los importes de transporte corresponden a la ruta original. Revisa precios y días de pase tras cambiar los destinos.</aside>';
+  if (section==='asistente') {
+    view.innerHTML='<div id="assistant"></div>';
+    const checklist=Object.fromEntries([...prep.querySelectorAll('label')].map((el,i)=>[el.textContent.trim(),trip.checklist[i]]));
+    mountAssistant($('#assistant'),account,trip,tripContext({stops,count,settings,entries,budget:budget(),route,items:plan.items,checklist,departments,sections}));
+    return;
+  }
   const content = section==='inicio' ? home() : section==='ruta' ? itinerary() : section==='tesoreria' ? treasury() : section==='equipo' ? team() : places();
   view.innerHTML = notice+content;
   prep.hidden = section!=='inicio' && section!=='equipo';
@@ -149,6 +159,7 @@ function home() {
     ${action('settings',editable?'Configurar viaje':'Ver detalles','settings-2','glass')}</div>
     <div class="columns"><div>${panel('Nuestra ruta',`<div class="route-title"><strong>${route}</strong><span>${esc(stops[0].city)} → ${esc(stops.at(-1).city)}</span></div>`+mapPanel(),'<a href="#ruta">Ver itinerario '+icon('arrow-right')+'</a>')}
     </div><div class="stack">${panel('Transporte por persona',budgetSummary(),'<a href="#tesoreria">Desglose '+icon('arrow-right')+'</a>')}<div id="tasks"></div></div></div>
+    <a class="ai-link" href="#asistente">${icon("sparkles")} Asistente IA ${icon("arrow-right")}</a>
     ${commissions()}`;
 }
 function budgetSummary() {

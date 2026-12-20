@@ -2,3 +2,6 @@ node_modules/
 functions/.secret.local
 firebase-debug.log*
 .env.local
+.github/assistant/wrangler.toml
+.dev.vars*
+.env
