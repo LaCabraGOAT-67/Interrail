@@ -26,15 +26,42 @@ const photos = [
   ['nyhavn','Copenhague, Dinamarca','Jakub Hałun','Nyhavn,_Copenhagen,_20220616_1930_6610.jpg','by-sa/4.0']
 ];
 const source = p => '<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:'+p[3]+'">'+p[2]+'</a> · <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/'+p[4]+'/">CC '+p[4].replace('/',' ').toUpperCase()+'</a>';
-let slide = 0;
+let slide, coverTimer, showingLogin=false;
+function startCover() {
+  let first, last;
+  try {
+    first=localStorage.getItem('interrail-first-photo');
+    last=localStorage.getItem('interrail-last-photo');
+  } catch {}
+  const choices=photos.filter(([id],i)=>id!==first && id!==last && i!==slide);
+  const pool=choices.length ? choices : photos.filter((_,i)=>i!==slide);
+  slide=photos.indexOf(pool[Math.floor(Math.random()*pool.length)]);
+  try { localStorage.setItem('interrail-first-photo',photos[slide][0]); } catch {}
+  cover(0);
+}
+function scheduleCover() {
+  clearTimeout(coverTimer);
+  if (showingLogin && !document.hidden) coverTimer=setTimeout(()=>cover(1),5000);
+}
+function syncCover() {
+  const locked=document.body.classList.contains('auth-locked');
+  if (locked===showingLogin) return;
+  showingLogin=locked;
+  if (locked) startCover();
+  else clearTimeout(coverTimer);
+}
 function cover(delta) {
   slide = (slide+delta+photos.length)%photos.length;
   const p = photos[slide];
+  try { localStorage.setItem('interrail-last-photo',p[0]); } catch {}
   $('#cover').src = './assets/'+p[0]+'.webp';
   $('#place').innerHTML = icon('map-pin')+p[1];
   $('#author').innerHTML = source(p);
+  scheduleCover();
 }
-cover(0);
+new MutationObserver(syncCover).observe(document.body,{attributeFilter:['class']});
+document.addEventListener('visibilitychange',scheduleCover);
+syncCover();
 $('#prev').onclick = ()=> cover(-1);
 $('#next').onclick = ()=> cover(1);
 $('nav').innerHTML = Object.entries(sections).map(([id,[label,img]])=>`<a href="#${id}">${icon(img)}${label}</a>`).join('');
