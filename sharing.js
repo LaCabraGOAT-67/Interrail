@@ -48,6 +48,7 @@ function clearProject() {
   document.querySelector('#inviteEmail').value = '';
   message('');
   activeTrip = null;
+  document.querySelector('#personalNotice').hidden = true;
   boxes.forEach(input => { input.disabled = true; input.checked = false; });
   progress.textContent = '0 / 4';
   document.querySelector('#tripRole').textContent = '';
@@ -58,13 +59,15 @@ function selectProject(id) {
   const trip = tripList.find(item => item.id === id);
   if (!trip) { clearProject(); return; }
   activeTrip = trip;
+  document.querySelector('#personalNotice').hidden = !(trip.ownerUid===user.uid && trip.memberIds.length===1 && tripList.some(t=>t.ownerUid!==user.uid));
   window.dispatchEvent(new CustomEvent('interrail-project', { detail: { trip, firestore, db, user } }));
   select.value = trip.id;
+  try { localStorage.setItem('interrail-last:'+user.uid,trip.id); } catch {}
   const role = trip.members[user.uid]?.role;
   document.querySelector('#tripRole').textContent = roleNames[role];
   boxes.forEach(input => { input.disabled = role === 'viewer'; });
   renderChecklist(trip.checklist);
-  cloudStatus(role === 'viewer' ? 'Solo lectura' : 'Sincronizado');
+  cloudStatus(role === 'viewer' ? 'Solo lectura' : 'Preparativos sincronizados');
   const url = new URL(location.href);
   url.searchParams.set('trip', trip.id);
   history.replaceState(null, '', url);
@@ -192,30 +195,69 @@ async function createInvite(email) {
     : 'Enlace creado. Cada persona deberá iniciar sesión y solicitar acceso. Caduca en 7 días.');
 }
 
-async function inspectInvitation() {
-  const token = new URL(location.href).searchParams.get('invite');
-  if (!token) return;
+const requestButton = document.querySelector('#requestAccess');
+const joinStatus = document.querySelector('#joinStatus');
+const params = () => new URL(location.href).searchParams;
+let invitedId, stopPending, invitation;
+
+function blockTrip(text) {
+  stopRequests?.();
+  stopInvites?.();
+  dialog.close();
+  clearProject();
+  document.querySelector('.layout').hidden = true;
+  joinStatus.textContent = text;
+  requestButton.hidden = true;
   if (!joinDialog.open) joinDialog.showModal();
+}
+function openApproved() {
+  if (!invitedId || !tripList.some(t=>t.id===invitedId)) return false;
+  const url = new URL(location.href);
+  url.searchParams.delete('invite');
+  url.searchParams.set('trip',invitedId);
+  history.replaceState(null,'',url);
+  stopPending?.();
+  invitation = invitedId = null;
+  joinDialog.close();
+  document.querySelector('.layout').hidden = false;
+  selectProject(url.searchParams.get('trip'));
+  watchAccess();
+  return true;
+}
+async function inspectInvitation() {
+  const token = params().get('invite');
+  if (!token) return;
+  const valid = () => invitation === token && generation === session;
+  const session = generation;
+  invitation = token;
+  blockTrip('Comprobando invitación…');
   try {
-    const requestButton = document.querySelector('#requestAccess');
-    requestButton.hidden = true;
-    const { data } = await api({ action: 'inspectInvite', token });
-    if (data.isOwner) {
-      document.querySelector('#joinStatus').textContent = 'Este viaje ya es tuyo. Como propietario, ya tienes acceso completo.';
-      return;
-    }
-    document.querySelector('#joinStatus').textContent = `Te han invitado a ${data.name} con permiso «${roleNames[data.role]}». Envía la solicitud para que el propietario apruebe tu acceso.`;
-    requestButton.hidden = false;
-    requestButton.onclick = async () => {
+    const {data} = await api({action:'inspectInvite', token});
+    if (!valid()) return;
+    invitedId = data.tripId;
+    if (openApproved()) return;
+    const ref = firestore.doc(db,'interrailTrips',invitedId,'requests',user.uid);
+    stopPending = firestore.onSnapshot(ref, snap=>{
+      if (!valid()) return;
+      const req = snap.data();
+      requestButton.hidden = true;
+      if (req?.status==='pending') joinStatus.textContent = 'Solicitud enviada. El viaje se abrirá aquí cuando el propietario te acepte.';
+      else if (req?.status==='approved' || data.isOwner) joinStatus.textContent = 'Comprobando tu acceso…';
+      else if (req?.status==='rejected' && req.inviteId===token) joinStatus.textContent = 'Solicitud rechazada. Pide otra invitación al propietario.';
+      else {
+        joinStatus.textContent = 'Invitación a '+data.name+' · '+roleNames[data.role]+'. Necesitas la aprobación del propietario.';
+        requestButton.hidden = false;
+      }
+    },err=>{if(valid()) joinStatus.textContent=errorMessage(err);});
+    requestButton.disabled = false;
+    requestButton.onclick = async ()=>{
+      if (!valid()) return;
       requestButton.disabled = true;
-      try {
-        const result = await api({ action: 'requestAccess', token });
-        document.querySelector('#joinStatus').textContent = 'Solicitud registrada. El propietario la verá en Invitar al viaje. Cuando la apruebe, el viaje aparecerá en tu selector.';
-        requestButton.hidden = true;
-      } catch (error) { document.querySelector('#joinStatus').textContent = errorMessage(error); }
-      finally { requestButton.disabled = false; }
+      try { await api({action:'requestAccess',token}); }
+      catch(err) { if(valid()) joinStatus.textContent=errorMessage(err); }
+      finally { requestButton.disabled=false; }
     };
-  } catch (error) { document.querySelector('#joinStatus').textContent = errorMessage(error); }
+  } catch(err) { if(valid()) joinStatus.textContent=errorMessage(err); }
 }
 
 window.addEventListener('interrail-ready', async event => {
@@ -225,28 +267,48 @@ window.addEventListener('interrail-ready', async event => {
   db = firestore.getFirestore(event.detail.auth.app);
   api = tripStore(firestore, db, user);
   try {
-    await api({ action: 'ensureTrip' });
+    if (params().get('invite')) blockTrip('Comprobando invitación…');
+    else await api({ action: 'ensureTrip' });
     if (token !== generation) return;
     backendReady = true;
 
     stopTrips?.();
     const query = firestore.query(firestore.collection(db, 'interrailTrips'), firestore.where('memberIds', 'array-contains', user.uid));
-    stopTrips = firestore.onSnapshot(query, snapshot => {
+    stopTrips = firestore.onSnapshot(query, {includeMetadataChanges:true}, snapshot => {
       if (token !== generation) return;
-      tripList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      if (snapshot.metadata.fromCache) {
+        tripList = [];
+        if (activeTrip) {
+          clearProject();
+          dialog.close();
+          stopRequests?.(); stopInvites?.();
+          document.querySelector('#view').textContent='Sin conexión. Esperando a verificar el acceso…';
+        }
+        return;
+      }
+      tripList = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))
+        .filter(t=>t.memberIds.includes(user.uid) && Object.hasOwn(roleNames,t.members[user.uid]?.role));
       const previousId = activeTrip?.id;
       select.replaceChildren();
       for (const trip of tripList) {
         const option = document.createElement('option');
         option.value = trip.id;
-        option.textContent = trip.name + (trip.ownerUid === user.uid ? ' · Mi viaje' : ' · Compartido');
+        option.textContent = (trip.ownerUid===user.uid ? 'Mi viaje · ' : 'De '+(trip.members[trip.ownerUid]?.name || 'otro viajero')+' · ')+trip.name;
         select.append(option);
       }
-      const requested = new URL(location.href).searchParams.get('trip');
-      const id = previousId || requested || user.uid;
-      selectProject(tripList.some(trip => trip.id === id) ? id : tripList[0]?.id);
-      if (previousId !== activeTrip?.id || dialog.open) watchAccess();
-    }, error => { clearProject(); message(errorMessage(error), true); cloudStatus('No se pudo cargar el viaje'); });
+      if (params().get('invite')) { openApproved(); return; }
+      let last;
+      try { last=localStorage.getItem('interrail-last:'+user.uid); } catch {}
+      const id = previousId || params().get('trip') || last || user.uid;
+      if (!tripList.some(t=>t.id===id)) {
+        blockTrip('No tienes acceso a este viaje con tu cuenta actual.');
+        return;
+      }
+      joinDialog.close();
+      document.querySelector('.layout').hidden = false;
+      selectProject(id);
+      if (previousId !== id || dialog.open) watchAccess();
+    }, () => { if(token===generation) blockTrip('No se pudo verificar tu acceso. Comprueba la conexión y recarga.'); });
     await inspectInvitation();
   } catch (error) {
     if (token !== generation) return;
@@ -267,6 +329,9 @@ window.addEventListener('interrail-reset', () => {
   document.querySelector('#requestList').replaceChildren();
   document.querySelector('#inviteList').replaceChildren();
   generation++;
+  stopPending?.();
+  invitation = invitedId = null;
+  document.querySelector('.layout').hidden = false;
   backendReady = false;
   stopTrips?.();
   stopRequests?.();
@@ -307,12 +372,14 @@ document.querySelector('#shareButton').addEventListener('click', () => {
   else message('Para activar las invitaciones, falta añadir las reglas de viajes compartidos en Firebase.', true);
 });
 document.querySelector('#shareClose').addEventListener('click', () => dialog.close());
-document.querySelector('#joinClose').addEventListener('click', () => {
-  joinDialog.close();
+joinDialog.addEventListener('cancel',e=>e.preventDefault());
+document.querySelector('#joinClose').onclick = ()=>{
   const url = new URL(location.href);
   url.searchParams.delete('invite');
-  history.replaceState(null, '', url);
-});
+  url.searchParams.set('trip',user.uid);
+  url.hash='inicio';
+  location.replace(url.href);
+};
 document.querySelector('#inviteForm').addEventListener('submit', async event => {
   event.preventDefault();
   const submit = event.submitter;

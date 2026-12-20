@@ -167,3 +167,7 @@ dialog .primary-action,.secondary-action,.signout-button,#remove{width:100%;marg
 }
 
 #accountTitle:focus{outline:none}
+.route-grid .heading{flex-wrap:wrap}
+.stop span,.route-title span{min-width:0;overflow-wrap:anywhere}
+.stop>small{max-width:30%}
+@media(max-width:600px){.route-grid .heading .primary-action{width:100%}}

@@ -1,4 +1,4 @@
-import {routes, cities, schedule, leg, transport} from './routes.js';
+import {original, cities, schedule, locate, transport} from './routes.js';
 import {openPlan} from './planner.js';
 
 const $ = selector => document.querySelector(selector);
@@ -82,14 +82,14 @@ function options(items,selected) {
 function calculate() {
   const values = plan.items;
   settings = values.settings || {};
-  route = [1,2].includes(values.route?.index) ? values.route.index : 0;
   count = Number(settings.people) || trip.memberIds.length;
-  stops = schedule(route, settings.via === 'Bruselas' ? 'Bruselas':'Ámsterdam',settings.start,settings.nights||{});
+  stops = schedule(values.route?.destinations,settings.start,settings.nights);
+  route = stops.length===original.length && stops.every((s,i)=>s.city===original[i]) ? 'Balcanes y Europa Central' : 'Ruta personalizada';
   entries = Object.entries(values).filter(([id])=>id.startsWith('item-')).map(([id,value])=>({...value,id}))
     .sort((a,b)=>String(a.day||'9999').localeCompare(String(b.day||'9999')));
 }
-function budget(i=route) {
-  return transport(i,settings.age==='adult',settings.discount!==false);
+function budget() {
+  return transport(settings.age==='adult',settings.discount!==false);
 }
 function render() {
   if (!trip) return;
@@ -97,13 +97,19 @@ function render() {
   section = Object.hasOwn(sections,hash) ? hash : 'inicio';
   $('nav').querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.hash==='#'+section));
   const role = trip.members[uid].role;
-  editable = role !== 'viewer' && ['local','shared','saving'].includes(plan.mode);
+  editable = ['owner','editor'].includes(role) && plan.mode==='shared';
   calculate();
-  $('#planStatus').textContent = {local:'Plan local',shared:'Plan sincronizado',saving:'Guardando…',offline:'Sin conexión',loading:'Conectando…',error:'Error de conexión'}[plan.mode];
+  $('#planStatus').textContent = {denied:'Plan bloqueado',shared:'Plan sincronizado',saving:'Guardando…',offline:'Sin conexión',loading:'Conectando…',error:'Error de conexión'}[plan.mode];
   let notice = '';
-  if (plan.mode === 'local') notice = '<aside>Plan guardado solo en este dispositivo. Para compartir las novedades, quien administra Firebase debe activar la sincronización. '+action('info','Ver cómo')+'</aside>';
+  if (['denied','error','loading','offline'].includes(plan.mode)) {
+    view.innerHTML = plan.mode==='denied' ? '<aside>Firestore ha denegado el acceso al plan. Revisa las reglas de sincronización. '+action('info','Ver cómo')+'</aside>' :
+      '<aside>'+(plan.mode==='loading'?'Cargando el plan compartido…':'Sin conexión al plan. Comprueba la red y recarga.')+'</aside>';
+    return;
+  }
   if (plan.mode === 'shared' && editable && Object.keys(plan.local).length) notice = '<aside>Hay datos guardados en este dispositivo. '+action('merge','Revisar antes de compartir')+'</aside>';
   if (['error','offline'].includes(plan.mode)) notice = '<aside>No se pudo sincronizar el plan. Comprueba tu conexión y recarga.</aside>';
+  if (role==='viewer') notice+='<aside>Solo lectura · Puedes consultar este viaje, pero no editarlo.</aside>';
+  if (route==='Ruta personalizada' && ['tesoreria','inicio','ruta'].includes(section)) notice+='<aside>Los importes de transporte corresponden a la ruta original. Revisa precios y días de pase tras cambiar los destinos.</aside>';
   const content = section==='inicio' ? home() : section==='ruta' ? itinerary() : section==='tesoreria' ? treasury() : section==='equipo' ? team() : places();
   view.innerHTML = notice+content;
   prep.hidden = section!=='inicio' && section!=='equipo';
@@ -111,33 +117,37 @@ function render() {
 }
 
 function mapPanel() {
-  const north = route === 0 ? 57.8 : 62;
+  const north = stops.some(s=>locate(s.city)?.[1]>56) ? 62 : 57.8;
   const height = (north-34)*15;
   const width = height*1.53;
   const left = 321-width/2;
-  const points = stops.map(({city})=>[(cities[city][0]+22)*10,(68-cities[city][1])*15]);
+  const points = stops.map(({city})=>{
+    const point=locate(city);
+    return point ? [(point[0]+22)*10,(68-point[1])*15] : null;
+  });
   const markers = stops.map(({city},i)=>{
+    if (!points[i]) return '';
     const [x,y]=points[i];
     const side = ['Hamburgo','Berlín','París','Tallin','Ámsterdam','Bruselas','Barcelona','Praga'].includes(city);
-    return `<g data-action="stop" data-value="${i}" tabindex="0" role="button" aria-label="Ver ${city}" transform="translate(${x} ${y})">
-      <circle r="6" fill="${i===0||i===10?'#ffbf28':'white'}" stroke="#262052" stroke-width="2.6"/>
-      <text x="${side?-11:11}" y="4" text-anchor="${side?'end':'start'}">${city}</text></g>`;
+    return `<g data-action="stop" data-value="${i}" tabindex="0" role="button" aria-label="Ver ${esc(city)}" transform="translate(${x} ${y})">
+      <circle r="6" fill="${i===0||i===stops.length-1?'#ffbf28':'white'}" stroke="#262052" stroke-width="2.6"/>
+      <text x="${side?-11:11}" y="4" text-anchor="${side?'end':'start'}">${esc(city)}</text></g>`;
   }).join('');
   return `<div class="map"><svg viewBox="${left} ${(68-north)*15} ${width} ${height}" aria-label="Mapa esquemático de la ruta">
     <image width="760" height="600" href="assets/europa.svg"/>
-    <polyline points="${points.join(' ')}" fill="none" stroke="#4c46bd" stroke-width="3" stroke-linejoin="round"/>
-    ${markers}</svg></div>`;
+    <polyline points="${points.filter(Boolean).join(' ')}" fill="none" stroke="#4c46bd" stroke-width="3" stroke-linejoin="round"/>
+    ${markers}</svg></div>${points.includes(null)?'<p>El mapa une solo las ciudades con coordenadas conocidas.</p>':''}`;
 }
 function home() {
-  const r = routes[route];
-  const countries = new Set(stops.map(s=>cities[s.city][2])).size;
-  const span = stops[10].day+1;
-  const when = settings.start ? date(stops[0].date)+' – '+date(stops[10].date) : 'Verano 2027';
-  return `<div class="hero ${r.photo}"><div class="hero-top">${icon('calendar-days')}${when}</div>
+
+  const countries = new Set(stops.map(s=>locate(s.city)?.[2]).filter(Boolean)).size;
+  const span = stops.at(-1).day+1;
+  const when = settings.start ? date(stops[0].date)+' – '+date(stops.at(-1).date) : 'Verano 2027';
+  return `<div class="hero praga"><div class="hero-top">${icon('calendar-days')}${when}</div>
     <h1>${esc(trip.name)}</h1>
-    <div class="meta"><span>${icon('map-pin')}${countries} países</span><span>${icon('train-front')}10 días de pase</span><span>${icon('moon')}${span-1} noches</span><span>${icon('users-round')}${count} ${count===1?'viajero':'viajeros'}</span></div>
+    <div class="meta"><span>${icon('map-pin')}${countries} países</span><span>${icon('train-front')}${stops.length-1} trayectos</span><span>${icon('moon')}${span-1} noches</span><span>${icon('users-round')}${count} ${count===1?'viajero':'viajeros'}</span></div>
     ${action('settings',editable?'Configurar viaje':'Ver detalles','settings-2','glass')}</div>
-    <div class="columns"><div>${panel('Nuestra ruta',`<div class="route-title"><strong>${r.name}</strong><span>${stops[0].city} → Cádiz</span></div>`+mapPanel(),'<a href="#ruta">Ver itinerario '+icon('arrow-right')+'</a>')}
+    <div class="columns"><div>${panel('Nuestra ruta',`<div class="route-title"><strong>${route}</strong><span>${esc(stops[0].city)} → ${esc(stops.at(-1).city)}</span></div>`+mapPanel(),'<a href="#ruta">Ver itinerario '+icon('arrow-right')+'</a>')}
     </div><div class="stack">${panel('Transporte por persona',budgetSummary(),'<a href="#tesoreria">Desglose '+icon('arrow-right')+'</a>')}<div id="tasks"></div></div></div>
     ${commissions()}`;
 }
@@ -158,26 +168,25 @@ const title = (buttons='')=>`<div class="title"><h1>${sections[section][0]}</h1>
 const settingsButton = ()=>action('settings',editable?'Configurar viaje':'Ver detalles','settings-2');
 const nightsLabel = n => n+' '+(n===1?'noche':'noches');
 function itinerary() {
-  return title(settingsButton())+`<div class="choices">${routes.map((r,i)=>
-    action('route',`<small>Opción ${['1','2A','2B'][i]} · Ida a ${r.start.split(' ')[0]}</small><b>${r.name}</b>${range(budget(i).total)} / persona`,null,i===route?'chosen':'',i)).join('')}</div>
-    <div class="columns route-grid"><div>${panel(routes[route].name,`
-    <p>${icon('plane-takeoff')} Vuelo desde España a ${stops[0].city} · ${range(budget().flight)}</p>
-    ${stops[9].day-stops[0].stay>=59?'<aside>Revisad la validez del pase. Entre el primer y el último tren hay al menos 59 días.</aside>':''}
-    <p>Fechas de llegada estimadas. Los tiempos y reservas del plan están pendientes de comprobar.</p>
-    ${stops.map(({city,date:d,stay},i)=>`<button class="stop" data-action="stop" data-value="${i}"><strong>${i===10?icon('check'):i+1}</strong>
-      <span><b>${city}${i<10?' → '+stops[i+1].city:''}</b><small>${date(d)||cities[city][2]}${stay?' · '+nightsLabel(stay):''}</small></span>
-      <small>${i===10?'Llegada':leg(city,route)[0]}</small>${icon('chevron-right')}</button>`).join('')}`)}
+  return title(settingsButton())+`<div class="columns route-grid"><div>${panel(route,`
+    <p>${stops.length} destinos · ${stops.length-1} trayectos · ${nightsLabel(stops.at(-1).day)}</p>
+    ${stops.length>11 || stops.at(-2).day+stops.at(-2).stay-stops[0].stay>=59?'<aside>Revisa si el viaje cabe en los 10 días de pase y los dos meses de validez.</aside>':''}
+    <p>Vuelo de ida a ${esc(stops[0].city)}. Fechas y tiempos estimados. ${editable?'Pulsa una parada para modificarla, moverla o quitarla.':''}</p>
+    ${stops.map(({city,date:d,stay,time},i)=>`<button class="stop" data-action="stop" data-value="${i}"><strong>${i+1}</strong>
+      <span><b>${esc(city)}</b><small>${date(d)||esc(locate(city)?.[2]||'Fecha pendiente')}${stay?' · '+nightsLabel(stay):''}</small></span>
+      <small>${i===stops.length-1?'Llegada':time}</small>${icon('chevron-right')}</button>`).join('')}`,
+      editable && stops.length<60?action('addStop','Añadir destino','plus','primary-action'):'')}
     </div><div class="stack">${panel('Mapa del recorrido',mapPanel())}
-    ${panel('Global Pass Flexible','<b>10 días de tren en 2 meses</b><p>'+tips.ruta+'</p><p>El itinerario propone dos jornadas finales en España. Confirmad la cobertura del pase antes de reservar.</p><a target="_blank" rel="noopener" href="https://www.interrail.eu/es/plan-your-trip/rail-planner-app">Rail Planner ↗</a>')}
+    ${panel('Global Pass Flexible','<b>10 días de tren en 2 meses</b><p>'+tips.ruta+'</p><p>Confirmad la cobertura del pase antes de reservar.</p><a target="_blank" rel="noopener" href="https://www.interrail.eu/es/plan-your-trip/rail-planner-app">Rail Planner ↗</a>')}
     </div></div>`+records('ruta');
 }
 function treasury() {
   const b = budget();
   const nights = stops.reduce((sum,s)=>sum+s.stay,0);
-  const daily = (stops[10].day+1)*(+settings.food||0);
+  const daily = (stops.at(-1).day+1)*(+settings.food||0);
   const beds = nights*(+settings.bed||0);
   const total = b.total.map(n=>n+daily+beds);
-  const lines = [['Pase de 10 días',range(b.pass)],['Vuelo de ida',range(b.flight)],['Reservas de tren',range(b.seats)],['Alojamiento · '+nights+' noches',settings.bed?money(beds):'Por definir'],['Comida · '+(stops[10].day+1)+' días',settings.food?money(daily):'Por definir']];
+  const lines = [['Pase de 10 días',range(b.pass)],['Vuelo de ida',range(b.flight)],['Reservas de tren',range(b.seats)],['Alojamiento · '+nights+' noches',settings.bed?money(beds):'Por definir'],['Comida · '+(stops.at(-1).day+1)+' días',settings.food?money(daily):'Por definir']];
   const paid = entries.filter(e=>e.kind==='tesoreria');
   const sum = paid.reduce((n,e)=>n+Number(e.amount),0);
   const payers = new Map();
@@ -198,7 +207,7 @@ function places() {
     comida:['Localizar supermercados cerca del hostel','Planear desayunos y cenas en grupo','Apuntar platos típicos']
   };
   return title()+`<div class="columns"><div>${records(section)}</div><div class="stack">${panel('Para tener en cuenta','<p>'+tips[section]+'</p>'+ideas[section].map(i=>'<p>'+icon('check')+i+'</p>').join(''))}
-    ${panel('Paradas de la ruta',stops.slice(0,-1).map(s=>line(s.city,date(s.date)||nightsLabel(s.stay))).join(''))}</div></div>`;
+    ${panel('Paradas de la ruta',stops.slice(0,-1).map(s=>line(esc(s.city),date(s.date)||nightsLabel(s.stay))).join(''))}</div></div>`;
 }
 function records(kind) {
   const items = entries.filter(e=>e.kind===kind);
@@ -234,7 +243,7 @@ function form(title,html,save,remove) {
       await fn();
       if (current === plan) edit.close();
     } catch {
-      if (current === plan && !box.querySelector('[role=alert]')) box.insertAdjacentHTML('beforeend','<p role="alert">No se pudo guardar. Comprueba los permisos y la conexión.</p>');
+      if (current === plan && !box.querySelector('[role=alert]')) box.insertAdjacentHTML('beforeend','<p role="alert">No se pudo guardar. Si el itinerario ha cambiado, cierra y vuelve a abrir la ficha. Comprueba también tu conexión.</p>');
     }
     finally { $('#editor').inert = false; }
   }
@@ -254,19 +263,38 @@ function configure() {
     ${pick('discount','Verano Joven 2027',{yes:'Simular el 50 %',no:'Sin descuento'},s.discount===false?'no':'yes')}
     ${field('bed','€/noche por persona',s.bed,'number',amountAttrs)}
     ${field('food','€/día en comida',s.food,'number',amountAttrs)}</div>
-    ${pick('via','Parada en las rutas bálticas',{Ámsterdam:'Ámsterdam',Bruselas:'Bruselas'},s.via)}
     <p>La convocatoria de 2027 está pendiente. Las noches se ajustan en cada parada de la ruta.</p>`,
     values=>plan.save('settings',{...values,discount:values.discount==='yes',nights:s.nights||{}}));
 }
 function stopInfo(index) {
-  const s = stops[index];
-  if (!s) return;
-  const [time,note] = leg(s.city,route);
-  if (index===10) return popup('Cádiz','<p>Fin del viaje '+date(s.date)+'</p>');
-  form(s.city+' → '+stops[index+1].city,`<p>Día de pase ${index+1} de 10 · ${time}</p><p>${note}</p>
-    ${field('stay','Noches de alojamiento en '+s.city,s.stay,'number','min="0" max="30" required')}
-    <p>${time==='Nocturno'?'Se añade una noche en el tren.':''} Las fechas son orientativas.</p>`,
-    values=>plan.save('settings',{...settings,nights:{...settings.nights,[s.city]:Number(values.stay)}}));
+  const adding=index===undefined;
+  const item=stops[index];
+  if (!adding && !item) return;
+  const last=stops.length-1;
+  const position=adding?last:index;
+  const snapshot=JSON.stringify(plan.items.route);
+  const list=stops.map(({city,duration})=>({city,stay:duration}));
+  const persist=destinations=>plan.save('route',{destinations},snapshot);
+  const otherStops=list.filter((_,i)=>i!==index);
+  const positions=Object.fromEntries(Array.from({length:otherStops.length+1},(_,i)=>[i,
+    (i+1)+' · '+(i===0?'Inicio':i===otherStops.length?'Final':'Después de '+otherStops[i-1].city)]));
+  const next=stops[index+1];
+  form(adding?'Añadir destino':item.city,
+    (next?'<p>Hacia '+esc(next.city)+' · '+item.time+'</p><p>'+item.note+'</p>':'')+
+    field('city','Ciudad',item?.city,'text','required list="destinations" pattern=".*\\S.*"')+
+    '<datalist id="destinations">'+Object.keys(cities).map(c=>'<option value="'+esc(c)+'"></option>').join('')+'</datalist>'+
+    pick('position','Posición en la ruta',positions,position)+
+    field('stay','Noches de alojamiento',list[index]?.stay??2,'number','min="0" max="30" required')+
+    '<p>La última parada marca la llegada. Sus noches no se suman. Solo las ciudades sugeridas aparecen en el mapa.</p>',
+    values=>{
+      const city=values.city.trim();
+      const names=Object.keys(cities);
+      const result=[...otherStops];
+      result.splice(+values.position,0,{city:names.find(n=>n.localeCompare(city,'es',{sensitivity:'base'})===0)||city,stay:+values.stay});
+      return persist(result);
+    },!adding && list.length>2?()=>persist(otherStops):null);
+  $('#editor [name=city]').maxLength=70;
+  if ($('#remove')) $('#remove').textContent='Quitar destino';
 }
 function record(id) {
   const item = plan.items[id] || {};
@@ -293,12 +321,9 @@ function assign(key) {
 const actions = {
   close:()=>edit.close(), settings:configure, stop:v=>stopInfo(+v), team:assign, record,
   members:()=>$('#shareButton').click(),
-  route:async v=>{
-    if (!editable) {notify('Solo los editores y el propietario pueden elegir la ruta.');return;}
-    await plan.save('route',{index:+v});
-  },
-  info:()=>popup('Sincronizar el plan','<p>Quien administra Firebase debe añadir <a href="https://raw.githubusercontent.com/LaCabraGOAT-67/Interrail/main/planner.rules" target="_blank">estas reglas</a> antes de las dos últimas llaves de Firestore y pulsar Publicar. Luego recarga la web.</p><p>Hasta entonces, la ruta, los importes y las fichas nuevas se guardan en este navegador. La lista de preparativos y los accesos ya se comparten.</p>'),
-  merge:()=>popup('Compartir el plan local','<p>Se añadirán al viaje los registros que falten. En caso de coincidencia se conserva la versión del grupo. Al terminar se quita la copia local.</p>'+action('import','Compartir con el grupo',null,'primary-action')),
+  addStop:()=>stopInfo(),
+  info:()=>popup('Sincronizar el plan','<p>Quien administra Firebase debe añadir <a href="https://raw.githubusercontent.com/LaCabraGOAT-67/Interrail/main/planner.rules" target="_blank">estas reglas</a> antes de las dos últimas llaves de Firestore y pulsar Publicar. Luego recarga la web.</p><p>La edición se bloquea hasta conectar con el plan compartido. Si tienes datos locales anteriores, podrás importarlos al recuperar el acceso.</p>'),
+  merge:()=>popup('Compartir el plan local','<p>Se añadirán al viaje los registros que falten. En caso de coincidencia se conserva la versión del grupo. Se conserva una copia de seguridad local.</p>'+Object.values(plan.local).map(v=>'<p>'+esc(v.person||v.title||'Configuración anterior')+'</p>').join('')+action('import','Compartir con el grupo',null,'primary-action')),
   import:async ()=>{await plan.importLocal();edit.close();},
   credits:()=>popup('Fuentes y fotografías','<p>Recorridos y estimaciones de los documentos de planificación del grupo. Cartografía de Natural Earth. El mapa une las paradas de forma esquemática.</p>'+photos.map(p=>'<p>'+p[1]+' · '+source(p)+' · Recorte y compresión web</p>').join('')+'<a href="assets/lucide.txt">Lucide</a> · <a href="assets/OFL.txt">DM Sans</a>')
 };

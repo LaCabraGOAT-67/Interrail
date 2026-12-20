@@ -6,15 +6,14 @@ export const cities = {
   Vilna: [25.28,54.69,'Lituania'], Tallin: [24.75,59.44,'Estonia'], Estocolmo: [18.07,59.33,'Suecia'],
   Ámsterdam: [4.9,52.37,'Países Bajos'], Bruselas: [4.35,50.85,'Bélgica']
 };
-export const routes = [
-  {name:'Balcanes y Europa Central', start:'Sofía Bucarest Budapest Praga', flight:[50,110], seats:[75,110], photo:'praga'},
-  {name:'Báltico y Escandinavia', start:'Riga Vilna', flight:[70,145], seats:[95,145], photo:'nyhavn'},
-  {name:'Báltico con Estonia', start:'Tallin Riga Vilna', flight:[70,145], seats:[95,145], photo:'nyhavn'}
-];
-export function stops(route, via) {
-  return [...routes[route].start.split(' '), 'Varsovia','Berlín','Copenhague',
-    ...(route === 1 ? ['Estocolmo'] : []),'Hamburgo', ...(route ? [via] : []),'París','Barcelona','Cádiz'];
-}
+Object.assign(cities,{
+  Viena:[16.37,48.21,'Austria'], Bratislava:[17.11,48.15,'Eslovaquia'], Múnich:[11.58,48.14,'Alemania'],
+  Milán:[9.19,45.46,'Italia'], Venecia:[12.33,45.44,'Italia'], Roma:[12.5,41.9,'Italia'],
+  Lyon:[4.84,45.76,'Francia'], Madrid:[-3.7,40.42,'España'], Sevilla:[-5.99,37.39,'España'],
+  Londres:[-0.13,51.51,'Reino Unido'], Zúrich:[8.54,47.38,'Suiza'], Cracovia:[19.94,50.06,'Polonia']
+});
+export const original = 'Sofía Bucarest Budapest Praga Varsovia Berlín Copenhague Hamburgo París Barcelona Cádiz'.split(' ');
+export const locate = name => Object.hasOwn(cities,name) ? cities[name] : null;
 export const legs = {
   Sofía: ['10 h','Directo de verano. Consultar la reserva obligatoria en taquilla.'],
   Bucarest: ['Nocturno','Ister o Dacia. Litera estimada en 15–25 €. Sin transbordo tras medianoche se usa un día de pase.'],
@@ -23,36 +22,29 @@ export const legs = {
   Varsovia: ['5 h 30','Berlin-Warszawa-Express directo.'],
   Berlín: ['7 h','Vía Hamburgo. Reservar asiento en verano.'],
   Copenhague: ['4 h 30','EuroCity o ICE directo hacia el sur.'],
-  Suecia: ['5 h 30','Tren rápido SJ por el puente de Öresund.'],
-  Estocolmo: ['Nocturno','SJ o Snälltåget. Alternativa diurna vía Copenhague.'],
   Hamburgo: ['8 h','Alta velocidad vía Frankfurt o Mannheim. Reserva estimada en 15–20 €.'],
-  Benelux: ['5–6 h','Consultar las conexiones hacia Países Bajos o Bélgica.'],
-  Eurostar: ['1 h 30–3 h 30','Eurostar a París. Comprobar plazas para el pase.'],
   París: ['6 h 30','TGV INOUI. Reservar pronto (35–37 €). Alternativa vía Hendaya o Perpiñán y regionales.'],
   Barcelona: ['Por confirmar','AVE o Alvia. Prever 10–15 € de reserva y comprobar los días de viaje en el país de residencia.'],
-  Tallin: ['5 h 30','Cambio coordinado en Valga.'],
-  Riga: ['4 h','Tren directo hacia Vilna.'],
-  Vilna: ['8–9 h','Enlace coordinado en la frontera polaca.']
 };
-export function leg(from, route) {
-  if (from === 'Copenhague' && route === 1) return legs.Suecia;
-  if (from === 'Hamburgo' && route) return legs.Benelux;
-  return legs[from] || legs.Eurostar;
-}
-export function transport(route, adult, discount) {
-  const {flight,seats} = routes[route];
+export function transport(adult, discount) {
+  const flight=[50,110], seats=[75,110];
   const pass = (adult ? [220,224] : [168,170]).map(v => v * (discount ? 1 : 2));
   return {pass, flight, seats, total:pass.map((v,i)=> v + flight[i] + seats[i])};
 }
-export function schedule(route, via, start, nights) {
-  const list = stops(route,via);
-  let day = 0;
-  return list.map((city,i)=>{
-    const date = typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(Date.parse(start)) ? new Date(start+'T12:00:00Z') : null;
+export function schedule(saved, start, nights={}) {
+  const list = Array.isArray(saved) && saved.length>=2 && saved.length<=60 &&
+    saved.every(s=>typeof s?.city==='string' && s.city.trim() && s.city.length<=70)
+    ? saved : original.map(city=>({city,stay:nights?.[city]}));
+  let day=0;
+  return list.map(({city,stay},i)=>{
+    const date=typeof start==='string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(Date.parse(start)) ? new Date(start+'T12:00Z') : null;
     if (date) date.setUTCDate(date.getUTCDate()+day);
-    const stay = i === list.length-1 ? 0 : Number.isInteger(nights[city]) && nights[city] >= 0 && nights[city] <= 30 ? nights[city] : 2;
-    const stop = {city, date, stay, day};
-    day += stay + (leg(city,route)[0] === 'Nocturno' ? 1 : 0);
+    const next=list[i+1]?.city;
+    const [time,note]=next && original.includes(city) && original[original.indexOf(city)+1]===next
+      ? legs[city] : ['Por confirmar','Consulta el trayecto y las reservas en Rail Planner.'];
+    const duration=Number.isInteger(stay) && stay>=0 && stay<=30 ? stay : 2;
+    const stop={city, date, duration, stay:next?duration:0, day, time, note};
+    day+=stop.stay+(time==='Nocturno'?1:0);
     return stop;
   });
 }

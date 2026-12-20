@@ -24,6 +24,7 @@
         <nav class="wrap" aria-label="Secciones del viaje"></nav>
       </header>
       <main class="wrap">
+        <aside id="personalNotice" hidden>Estás en tu viaje personal. Para colaborar, selecciona arriba el viaje de quien te invitó.</aside>
         <div id="view" aria-live="polite">Cargando el viaje…</div>
         <div id="preparations" hidden><div class="check-card"><div class="check-head"><div><h3>Preparativos</h3></div><span class="check-progress" id="checkProgress">0 / 4</span></div><div class="checklist" id="checklist"><label><input type="checkbox" /><span class="checkmark"></span><span>Elegir fechas aproximadas</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Decidir cuántos viajamos</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Fijar un presupuesto orientativo</span></label><label><input type="checkbox" /><span class="checkmark"></span><span>Hacer una lista de destinos soñados</span></label></div></div></div>
         <footer><span id="saveStatus"></span><span id="planStatus"></span><button data-action="credits">Créditos</button></footer>
@@ -59,7 +60,7 @@
         <label for="inviteEmail">Correo electrónico</label>
         <input id="inviteEmail" type="email" autocomplete="email" placeholder="amigo@gmail.com" required />
         <label for="inviteRole">Permiso</label>
-        <select id="inviteRole"><option value="editor">Puede editar</option><option value="viewer">Solo ver</option></select>
+        <select id="inviteRole"><option value="viewer">Solo ver</option><option value="editor">Puede editar</option></select>
         <button class="primary-action" type="submit">Crear enlace para este correo</button>
       </form>
       <button class="secondary-action" id="newTrip" type="button">Crear otro viaje</button><div class="share-divider"><span>O comparte un enlace</span></div>
@@ -71,7 +72,7 @@
       <section id="activeInvites" hidden><h3>Enlaces activos</h3><div id="inviteList"></div></section><section class="pending-requests" id="pendingRequests" hidden><h3>Solicitudes de acceso</h3><div id="requestList"></div></section>
       <section class="members-section" id="membersSection" hidden><h3>Miembros</h3><div id="memberList"></div></section>
     </dialog>
-    <dialog class="share-dialog" id="joinDialog" aria-labelledby="joinTitle"><h2 id="joinTitle">Unirte al viaje</h2><p id="joinStatus" role="status">Comprobando invitación…</p><button class="primary-action" id="requestAccess" type="button" hidden>Solicitar acceso</button><button class="secondary-action" id="joinClose" type="button">Cerrar</button></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="share-dialog" id="joinDialog" aria-labelledby="joinTitle"><h2 id="joinTitle">Unirte al viaje</h2><p id="joinStatus" role="status">Comprobando invitación…</p><button class="primary-action" id="requestAccess" type="button" hidden>Solicitar acceso</button><button class="secondary-action" id="joinClose" type="button">Salir e ir a mi viaje personal</button></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./app.js"></script>
     <script type="module" src="./auth.js"></script>
   </body>

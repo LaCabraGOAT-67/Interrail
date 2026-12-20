@@ -22,6 +22,12 @@ La interfaz permite crear enlaces de invitación, aprobar solicitudes y gestiona
 2. Copia [planner.rules](planner.rules) y pégalo en **Firestore → Reglas** justo antes de las dos últimas llaves, dentro de `match /databases/{database}/documents`. Pulsa **Publicar**.
 3. Recarga la web. Si aparece **Revisar antes de compartir**, úsalo en el dispositivo donde hiciste los cambios. La importación conserva los registros del grupo cuando ya existe un documento con la misma clave, incluidos los ajustes y la ruta.
 
-Hasta publicar el bloque, las nuevas fichas, gastos, rutas y responsabilidades se guardan en el navegador de cada editor, separados por cuenta y viaje. No borres los datos del navegador antes de importarlos. Los preparativos y las invitaciones usan las reglas anteriores.
+Si Firestore no autoriza la lectura, el planificador se bloquea. No borres los datos locales de versiones anteriores antes de importarlos desde el navegador que usaste. La importación guarda una copia de seguridad local y conserva los documentos compartidos en caso de conflicto.
 
-Los tres itinerarios son propuestas. En **Configurar viaje** se pueden ajustar las fechas, los viajeros, la franja de edad, el descuento y los gastos diarios. Al pulsar una parada se actualizan las noches. La simulación del 50 % para 2027 está pendiente de confirmación. Verificad horarios, cobertura y reservas antes de comprar.
+## Comprobar el acceso
+
+Abre una invitación en otra cuenta. El viaje queda oculto mientras la solicitud esté pendiente. Tras aprobarla, comprueba el nombre del propietario en el selector. Un lector puede consultar las asignaciones. Al darle permisos de edición, los cambios en Equipo deben verse en las demás sesiones del mismo viaje. Retirar al miembro debe cerrar su vista del viaje compartido.
+
+## Personalizar la ruta
+
+El itinerario inicial va de Sofía a Cádiz. En Transporte y ruta, pulsa Añadir destino o selecciona una parada para modificarla, moverla o quitarla. El mapa representa las ciudades del catálogo. Las fechas incluyen los trenes nocturnos conocidos. Los precios de transporte siguen siendo estimaciones de la ruta original y el descuento del 50 % para 2027 está pendiente de confirmación.

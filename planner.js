@@ -22,27 +22,26 @@ export function openPlan({trip, user, firestore: F, db}, refresh) {
     }
     const mode = snap.metadata.fromCache ? 'offline' : snap.metadata.hasPendingWrites ? 'saving' : 'shared';
     show(items,mode);
-  }, error => show(local, error.code === 'permission-denied' ? 'local' : 'error'));
+  }, error => show({}, error.code === 'permission-denied' ? 'denied' : 'error'));
   state.close = () => { closed = true; stop(); };
 
-  async function save(id, value) {
-    if (closed || trip.members[user.uid].role === 'viewer') throw Error('Solo lectura');
-    if (state.mode === 'local') {
-      const updated = {...local, [id]:value};
-      if (!value) delete updated[id];
-      localStorage.setItem(key,JSON.stringify(updated));
-      local = state.local = updated;
-      show(local,'local');
-      return;
-    }
+  async function save(id, value, expected) {
+    if (closed || !['owner','editor'].includes(trip.members[user.uid]?.role)) throw Error('Solo lectura');
     if (!['shared','saving'].includes(state.mode)) throw Error('Espera a recuperar la conexión.');
     const ref = F.doc(collection,id);
+    if (id === 'route') {
+      return F.runTransaction(db, async tx=>{
+        const current = await tx.get(ref);
+        if (current.data()?.json !== expected) throw Error('route-changed');
+        tx.set(ref,{json:JSON.stringify(value)});
+      });
+    }
     if (value) await F.setDoc(ref,{json:JSON.stringify(value)});
     else await F.deleteDoc(ref);
   }
 
   async function importLocal() {
-    if (closed || state.mode !== 'shared' || trip.members[user.uid].role === 'viewer') return;
+    if (closed || state.mode !== 'shared' || !['owner','editor'].includes(trip.members[user.uid]?.role)) return;
     const entries = Object.entries(local);
     await F.runTransaction(db,async tx => {
       const docs = await Promise.all(entries.map(([id])=>tx.get(F.doc(collection,id))));
@@ -50,6 +49,8 @@ export function openPlan({trip, user, firestore: F, db}, refresh) {
         if (!doc.exists()) tx.set(doc.ref,{json:JSON.stringify(entries[i][1])});
       });
     });
+    // Retain a backup in case shared settings already existed.
+    localStorage.setItem(key+':backup',JSON.stringify(local));
     localStorage.removeItem(key);
     state.local = {};
     if (!closed) refresh();
