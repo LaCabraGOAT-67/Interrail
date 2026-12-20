@@ -31,9 +31,3 @@ Abre una invitación en otra cuenta. El viaje queda oculto mientras la solicitud
 ## Personalizar la ruta
 
 El itinerario inicial va de Sofía a Cádiz. En Transporte y ruta, pulsa Añadir destino o selecciona una parada para modificarla, moverla o quitarla. El mapa representa las ciudades del catálogo. Las fechas incluyen los trenes nocturnos conocidos. Los precios de transporte siguen siendo estimaciones de la ruta original y el descuento del 50 % para 2027 está pendiente de confirmación.
-
-## Asistente gratuito
-
-Las respuestas rápidas se calculan en el navegador con los apartados seleccionados del viaje. Si el navegador dispone de la Prompt API en español, las demás preguntas pueden resolverse con su modelo local. La descarga opcional puede ocupar varios GB.
-
-«Buscar con ChatGPT» copia la pregunta y los apartados seleccionados y abre chatgpt.com sin incluir datos en el enlace. El usuario decide si pega y envía el texto. Las búsquedas dependen de la disponibilidad y los límites de ChatGPT. El cliente no llama a la API de pago ni requiere el servidor experimental de .github/assistant.

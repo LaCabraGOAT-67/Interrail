@@ -1,9 +1,0 @@
-name = "interrail-assistant"
-main = "worker.mjs"
-compatibility_date = "2026-01-01"
-[vars]
-TRIP_ID = "ID_DEL_VIAJE_AUTORIZADO"
-[[d1_databases]]
-binding = "DB"
-database_name = "interrail-quota"
-database_id = "ID_DE_D1"
