@@ -5,7 +5,7 @@ export function openPlan({trip, user, firestore: F, db}, refresh) {
   let local = {};
   try { local = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
   const state = {mode:'loading', items:{}, local, save, importLocal};
-  let closed = false;
+  let closed = false, checkedTimes = false;
   function show(items,mode) {
     if (closed) return;
     state.items = items;
@@ -22,6 +22,20 @@ export function openPlan({trip, user, firestore: F, db}, refresh) {
     }
     const mode = snap.metadata.fromCache ? 'offline' : snap.metadata.hasPendingWrites ? 'saving' : 'shared';
     show(items,mode);
+    if (!closed && !checkedTimes && mode==='shared' && user.uid===trip.ownerUid && !items.visitTimesV1) {
+      checkedTimes=true;
+      import('./visit-times.js').then(({fillVisitTimes})=>
+        fillVisitTimes({trip,user,firestore:F,db},collection,items,()=>closed)
+      ).then(count=>{
+        if(closed || count===undefined)return;
+        state.timeNotice='Duraciones estimadas guardadas en '+count+' visitas. Puedes ajustarlas en Editar.';
+        refresh();
+      }).catch(()=>{
+        if(closed)return;
+        state.timeNotice='No se pudieron guardar las duraciones. Recarga para reintentar.';
+        refresh();
+      });
+    }
   }, error => show({}, error.code === 'permission-denied' ? 'denied' : 'error'));
   state.close = () => { closed = true; stop(); };
 

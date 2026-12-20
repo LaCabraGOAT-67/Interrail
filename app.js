@@ -1,5 +1,5 @@
 import {original, cities, schedule, locate, transport} from './routes.js';
-import {openPlan} from './planner.js';
+import {openPlan} from './planner.js?v=visits1';
 
 const $ = selector => document.querySelector(selector);
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#'+name+'"/></svg>';
@@ -137,6 +137,7 @@ function render() {
   if (['error','offline'].includes(plan.mode)) notice = '<aside>No se pudo sincronizar el plan. Comprueba tu conexión y recarga.</aside>';
   if (role==='viewer') notice+='<aside>Solo lectura · Puedes consultar este viaje, pero no editarlo.</aside>';
   if (route==='Ruta personalizada' && ['tesoreria','inicio','ruta'].includes(section)) notice+='<aside>Los importes de transporte corresponden a la ruta original. Revisa precios y días de pase tras cambiar los destinos.</aside>';
+  if(section==='turismo' && plan.timeNotice) notice+='<aside>'+esc(plan.timeNotice)+'</aside>';
   const content = section==='inicio' ? home() : section==='ruta' ? itinerary() : section==='tesoreria' ? treasury() : section==='equipo' ? team() : places();
   view.innerHTML = notice+content;
   prep.hidden = section!=='inicio' && section!=='equipo';
