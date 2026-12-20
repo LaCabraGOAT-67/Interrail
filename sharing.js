@@ -1,10 +1,11 @@
-import { tripStore } from './trip-store.js';
+import { tripStore, canManage } from './trip-store.js?v=roles4';
+const memberRole = m => m.role==='editor' && m.admin===true ? 'admin' : m.role;
 
 const dialog = document.querySelector('#shareDialog');
 const joinDialog = document.querySelector('#joinDialog');
 const status = document.querySelector('#shareStatus');
 const select = document.querySelector('#tripSelect');
-const roleNames = { owner: 'Propietario', editor: 'Puede editar', viewer: 'Solo ver' };
+const roleNames = { owner: 'Propietario', admin: 'Administrador', editor: 'Puede editar', viewer: 'Solo ver' };
 let user;
 let api;
 let firestore;
@@ -32,7 +33,7 @@ function message(text, error = false) {
 
 function errorMessage(error) {
   if (error.code === 'permission-denied') {
-    return 'Firebase necesita las reglas de viajes compartidos. Añade el bloque firestore-sharing.rules que está en el repositorio.';
+    return 'Firebase ha denegado la operación. Revisa los permisos y las reglas de acceso de admin.rules.';
   }
   return error.message || 'No se pudo completar la operación.';
 }
@@ -63,7 +64,7 @@ function selectProject(id) {
   window.dispatchEvent(new CustomEvent('interrail-project', { detail: { trip, firestore, db, user } }));
   select.value = trip.id;
   try { localStorage.setItem('interrail-last:'+user.uid,trip.id); } catch {}
-  const role = trip.members[user.uid]?.role;
+  const role = memberRole(trip.members[user.uid]);
   document.querySelector('#tripRole').textContent = roleNames[role];
   boxes.forEach(input => { input.disabled = role === 'viewer'; });
   renderChecklist(trip.checklist);
@@ -103,7 +104,7 @@ function row(name, email) {
 function roleSelect(role) {
   const element = document.createElement('select');
   element.setAttribute('aria-label', 'Permiso de acceso');
-  for (const value of ['viewer', 'editor']) {
+  for (const value of ['viewer', 'editor', 'admin']) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = roleNames[value];
@@ -116,45 +117,54 @@ function roleSelect(role) {
 function watchAccess() {
   stopRequests?.();
   stopInvites?.();
-  const owner = activeTrip?.ownerUid === user?.uid;
-  share.classList.toggle('invite',owner);
-  share.textContent = owner ? 'Invitar al viaje' : 'Miembros';
+  const manager = canManage(activeTrip,user.uid);
+  share.classList.toggle('invite',manager);
+  share.textContent = manager ? 'Invitar al viaje' : 'Miembros';
   document.querySelector('#shareTitle').textContent = share.textContent;
-  document.querySelector('.share-intro').hidden = !owner;
-  for (const element of dialog.querySelectorAll('.share-divider, [for="linkRole"], #linkRole, #createInviteLink')) element.hidden = !owner;
-  document.querySelector('#inviteForm').hidden = !owner;
-  document.querySelector('#createInviteLink').disabled = !owner;
+  document.querySelector('.share-intro').hidden = !manager;
+  for (const element of dialog.querySelectorAll('.share-divider, [for="linkRole"], #linkRole, #createInviteLink')) element.hidden = !manager;
+  document.querySelector('#inviteForm').hidden = !manager;
+  document.querySelector('#createInviteLink').disabled = !manager;
   document.querySelector('#newTrip').disabled = !backendReady;
-  document.querySelector('#pendingRequests').hidden = !owner;
+  document.querySelector('#pendingRequests').hidden = !manager;
   document.querySelector('#membersSection').hidden = !activeTrip;
-  document.querySelector('#activeInvites').hidden = !owner;
+  document.querySelector('#activeInvites').hidden = !manager;
   const members = document.querySelector('#memberList');
   members.replaceChildren();
   if (!activeTrip) return;
   const tripId = activeTrip.id;
   for (const [uid, member] of Object.entries(activeTrip.members)) {
     const element = row(member.name, member.email);
-    if (owner && uid !== user.uid) {
-      const permission = roleSelect(member.role);
+    if (manager && uid !== user.uid && uid !== activeTrip.ownerUid) {
+      const permission = roleSelect(memberRole(member));
       permission.addEventListener('change', async () => {
         permission.disabled = true;
         try { await api({ action: 'changeRole', tripId, uid, role: permission.value }); }
-        catch (error) { permission.value = member.role; message(errorMessage(error), true); }
+        catch (error) { permission.value = memberRole(member); message(errorMessage(error), true); }
         finally { permission.disabled = false; }
       });
       element.append(permission, button('Retirar', () => api({ action: 'removeMember', tripId, uid }), 'danger'));
-    } else element.append(document.createTextNode(roleNames[member.role]));
+    } else element.append(document.createTextNode(roleNames[memberRole(member)]));
     members.append(element);
   }
-  if (!owner) { message('El propietario del viaje gestiona las invitaciones y los permisos.'); return; }
+  if (!manager) {
+    document.querySelector('#inviteLinkResult').hidden=true;
+    document.querySelector('#inviteLink').value='';
+    document.querySelector('#inviteList').replaceChildren();
+    document.querySelector('#requestList').replaceChildren();
+    message('El propietario y los administradores gestionan los accesos.');
+    return;
+  }
+  message('');
   stopRequests = firestore.onSnapshot(firestore.collection(db, 'interrailTrips', tripId, 'requests'), snapshot => {
     const list = document.querySelector('#requestList');
     list.replaceChildren();
     for (const doc of snapshot.docs) {
-      if (doc.id === user.uid) {
+      if (doc.id === activeTrip.ownerUid) {
         firestore.deleteDoc(doc.ref).catch(() => message('No se pudo retirar tu solicitud duplicada. Inténtalo recargando.', true));
         continue;
       }
+      if (activeTrip.memberIds.includes(doc.id)) continue;
       const request = doc.data();
       if (request.status !== 'pending') continue;
       const element = row(request.name, request.email);
@@ -168,7 +178,7 @@ function watchAccess() {
     if (!list.childElementCount) list.textContent = 'No hay solicitudes pendientes.';
     document.querySelector('#shareButton').textContent = list.childElementCount ? `Invitar · ${list.childElementCount} pendientes` : 'Invitar al viaje';
   }, error => message(errorMessage(error), true));
-  const query = firestore.query(firestore.collection(db, 'interrailInvites'), firestore.where('ownerUid', '==', user.uid));
+  const query = firestore.query(firestore.collection(db, 'interrailInvites'), activeTrip.ownerUid===user.uid ? firestore.where('ownerUid','==',user.uid) : firestore.where('tripId','==',tripId));
   stopInvites = firestore.onSnapshot(query, snapshot => {
     const list = document.querySelector('#inviteList');
     list.replaceChildren();
@@ -241,11 +251,11 @@ async function inspectInvitation() {
       if (!valid()) return;
       const req = snap.data();
       requestButton.hidden = true;
-      if (req?.status==='pending') joinStatus.textContent = 'Solicitud enviada. El viaje se abrirá aquí cuando el propietario te acepte.';
+      if (req?.status==='pending') joinStatus.textContent = 'Solicitud enviada. El viaje se abrirá aquí cuando te acepten.';
       else if (req?.status==='approved' || data.isOwner) joinStatus.textContent = 'Comprobando tu acceso…';
-      else if (req?.status==='rejected' && req.inviteId===token) joinStatus.textContent = 'Solicitud rechazada. Pide otra invitación al propietario.';
+      else if (req?.status==='rejected' && req.inviteId===token) joinStatus.textContent = 'Solicitud rechazada. Pide otra invitación.';
       else {
-        joinStatus.textContent = 'Invitación a '+data.name+' · '+roleNames[data.role]+'. Necesitas la aprobación del propietario.';
+        joinStatus.textContent = 'Invitación a '+data.name+' · '+roleNames[data.role]+'. Necesitas aprobación para acceder.';
         requestButton.hidden = false;
       }
     },err=>{if(valid()) joinStatus.textContent=errorMessage(err);});
@@ -289,6 +299,7 @@ window.addEventListener('interrail-ready', async event => {
       tripList = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))
         .filter(t=>t.memberIds.includes(user.uid) && Object.hasOwn(roleNames,t.members[user.uid]?.role));
       const previousId = activeTrip?.id;
+      const managed = canManage(activeTrip,user.uid);
       select.replaceChildren();
       for (const trip of tripList) {
         const option = document.createElement('option');
@@ -307,7 +318,7 @@ window.addEventListener('interrail-ready', async event => {
       joinDialog.close();
       document.querySelector('.layout').hidden = false;
       selectProject(id);
-      if (previousId !== id || dialog.open) watchAccess();
+      if (previousId !== id || managed !== canManage(activeTrip,user.uid) || dialog.open) watchAccess();
     }, () => { if(token===generation) blockTrip('No se pudo verificar tu acceso. Comprueba la conexión y recarga.'); });
     await inspectInvitation();
   } catch (error) {

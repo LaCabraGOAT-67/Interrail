@@ -1,0 +1,45 @@
+// Añadir dentro de match /databases/{database}/documents.
+// Requiere los bloques de viajes compartidos y del planificador.
+function interrailAdminOf(t) {
+  return request.auth != null && request.auth.token.email_verified == true
+    && request.auth.uid in t.memberIds
+    && t.members[request.auth.uid].role == 'editor'
+    && t.members[request.auth.uid].get('admin', false) == true;
+}
+function interrailAdminTrip(id) {
+  return get(/databases/$(database)/documents/interrailTrips/$(id)).data;
+}
+match /interrailTrips/{id} {
+  allow update: if interrailAdminOf(resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','memberIds'])
+    && request.resource.data.members is map && request.resource.data.memberIds is list
+    && request.resource.data.memberIds.size() <= 50
+    && request.resource.data.members.keys().toSet() == request.resource.data.memberIds.toSet()
+    && request.resource.data.members.size() == request.resource.data.memberIds.size()
+    && request.resource.data.members[resource.data.ownerUid] == resource.data.members[resource.data.ownerUid]
+    && request.resource.data.members[request.auth.uid] == resource.data.members[request.auth.uid];
+  match /requests/{uid} {
+    allow read: if interrailAdminOf(interrailAdminTrip(id));
+    allow delete: if interrailAdminOf(interrailAdminTrip(id)) && uid != interrailAdminTrip(id).ownerUid;
+    allow update: if interrailAdminOf(interrailAdminTrip(id))
+      && resource.data.status == 'pending'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+      && request.resource.data.status in ['approved','rejected'];
+  }
+}
+match /interrailInvites/{token} {
+  allow read: if interrailAdminOf(interrailAdminTrip(resource.data.tripId));
+  allow create: if token.matches('[a-f0-9]{64}')
+    && interrailAdminOf(interrailAdminTrip(request.resource.data.tripId))
+    && request.resource.data.keys().hasOnly(['tripId','tripName','ownerUid','email','role','active','expiresAt','createdAt'])
+    && request.resource.data.ownerUid == interrailAdminTrip(request.resource.data.tripId).ownerUid
+    && request.resource.data.tripName == interrailAdminTrip(request.resource.data.tripId).name
+    && request.resource.data.email is string && request.resource.data.email.size() <= 254
+    && request.resource.data.role in ['viewer','editor']
+    && request.resource.data.active == true && request.resource.data.createdAt == request.time
+    && request.resource.data.expiresAt > request.time.toMillis()
+    && request.resource.data.expiresAt <= request.time.toMillis()+604860000;
+  allow update: if interrailAdminOf(interrailAdminTrip(resource.data.tripId))
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+    && request.resource.data.active == false;
+}

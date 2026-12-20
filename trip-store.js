@@ -1,13 +1,24 @@
 // Firestore rules enforce ownership and membership for every write.
+export function canManage(trip, uid) {
+  const m=trip?.members?.[uid];
+  return !!trip && (trip.ownerUid===uid || (m?.role==='editor' && m.admin===true && trip.memberIds.includes(uid)));
+}
+
+// Admin is an extra capability on an editor, so the existing planner permissions still apply.
+function permission(value) {
+  if (!['admin','viewer','editor'].includes(value)) throw Error('Permiso no válido.');
+  return {role:value==='admin'?'editor':value, admin:value==='admin'};
+}
+
 export function tripStore(F, db, user) {
   const tripRef = id => F.doc(db, 'interrailTrips', id);
   const randomToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, '0')).join('');
   const fail = message => { throw new Error(message); };
 
-  async function ownerTrip(id) {
+  async function managedTrip(id) {
     const ref = tripRef(id);
     const trip = (await F.getDoc(ref)).data();
-    if (trip?.ownerUid !== user.uid) fail('Solo el propietario puede gestionar el acceso.');
+    if (!canManage(trip,user.uid)) fail('Sin permiso para gestionar el acceso.');
     return { ref, trip };
   }
 
@@ -44,12 +55,12 @@ export function tripStore(F, db, user) {
     }
 
     if (data.action === 'createInvite') {
-      const { trip } = await ownerTrip(data.tripId);
+      const { trip } = await managedTrip(data.tripId);
       const email = (data.email || '').trim().toLowerCase();
-      if (email && email === user.email.toLowerCase()) fail('Ya eres el propietario de este viaje. Invita a otra persona.');
+      if (email && Object.values(trip.members).some(m=>m.email?.toLowerCase()===email)) fail('Esta persona ya tiene acceso.');
       const token = randomToken();
       await F.setDoc(F.doc(db, 'interrailInvites', token), { tripId: data.tripId, tripName: trip.name,
-        ownerUid: user.uid, email, role: data.role,
+        ownerUid: trip.ownerUid, email, role: data.role,
         active: true, expiresAt: Date.now() + 7 * 86400000, createdAt: F.serverTimestamp() });
       const url = new URL(location.origin + location.pathname);
       url.searchParams.set('invite', token);
@@ -77,15 +88,17 @@ export function tripStore(F, db, user) {
     }
 
     if (data.action === 'approve' || data.action === 'reject') {
-      const { ref } = await ownerTrip(data.tripId);
-      if (data.uid === user.uid) fail('No puedes aprobar ni cambiar tu propio acceso como propietario.');
+      const { ref } = await managedTrip(data.tripId);
+      if (data.uid === user.uid) fail('No puedes aprobar ni cambiar tu propio acceso desde aquí.');
       await F.runTransaction(db, async tx => {
         const trip = (await tx.get(ref)).data();
+        if (!canManage(trip,user.uid) || data.uid===trip.ownerUid) fail('No se puede modificar este acceso.');
         const requestRef = F.doc(db, 'interrailTrips', data.tripId, 'requests', data.uid);
         const pending = (await tx.get(requestRef)).data();
         if (!pending || pending.status !== 'pending') fail('Esta solicitud ya fue atendida.');
         if (data.action === 'approve') {
-          const members = { ...trip.members, [data.uid]: { role: data.role, name: pending.name, email: pending.email } };
+          if (trip.memberIds.includes(data.uid)) fail('Esta persona ya tiene acceso.');
+          const members = { ...trip.members, [data.uid]: { ...permission(data.role), name: pending.name, email: pending.email } };
           tx.update(ref, { members, memberIds: [...new Set([...trip.memberIds, data.uid])] });
         }
         tx.update(requestRef, { status: data.action === 'approve' ? 'approved' : 'rejected' });
@@ -94,14 +107,15 @@ export function tripStore(F, db, user) {
     }
 
     if (data.action === 'changeRole' || data.action === 'removeMember') {
-      const { ref } = await ownerTrip(data.tripId);
-      if (data.uid === user.uid) fail('El propietario conserva su acceso.');
+      const { ref } = await managedTrip(data.tripId);
+      if (data.uid === user.uid) fail('No puedes cambiar tus propios permisos.');
       await F.runTransaction(db, async tx => {
         const trip = (await tx.get(ref)).data();
+        if (!canManage(trip,user.uid) || data.uid===trip.ownerUid) fail('No se puede modificar este acceso.');
         const members = { ...trip.members };
         if (!members[data.uid]) fail('Esta persona ya no tiene acceso.');
         if (data.action === 'removeMember') delete members[data.uid];
-        else members[data.uid] = { ...members[data.uid], role: data.role };
+        else members[data.uid] = { ...members[data.uid], ...permission(data.role) };
         tx.update(ref, { members, memberIds: Object.keys(members) });
         if (data.action === 'removeMember') tx.delete(F.doc(db, 'interrailTrips', data.tripId, 'requests', data.uid));
       });
@@ -109,7 +123,7 @@ export function tripStore(F, db, user) {
     }
 
     if (data.action === 'revokeInvite') {
-      await ownerTrip(data.tripId);
+      await managedTrip(data.tripId);
       await F.updateDoc(F.doc(db, 'interrailInvites', data.inviteId), { active: false });
       return { data: {} };
     }

@@ -171,3 +171,10 @@ dialog .primary-action,.secondary-action,.signout-button,#remove{width:100%;marg
 .stop span,.route-title span{min-width:0;overflow-wrap:anywhere}
 .stop>small{max-width:30%}
 @media(max-width:600px){.route-grid .heading .primary-action{width:100%}}
+.city-visits{margin-top:16px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.city-visits summary{padding:14px 16px;background:var(--soft);font-size:17px;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.city-visits summary small{display:block;font-size:13px;font-weight:500;padding-left:21px}
+.city-visits article{padding:16px}
+.duration{margin-top:16px}
+.duration legend{font-weight:650;font-size:14px}
+@media(max-width:600px){.city-visits article{flex-wrap:wrap}.city-visits article div{flex-basis:100%}}

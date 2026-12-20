@@ -31,3 +31,9 @@ Abre una invitación en otra cuenta. El viaje queda oculto mientras la solicitud
 ## Personalizar la ruta
 
 El itinerario inicial va de Sofía a Cádiz. En Transporte y ruta, pulsa Añadir destino o selecciona una parada para modificarla, moverla o quitarla. El mapa representa las ciudades del catálogo. Las fechas incluyen los trenes nocturnos conocidos. Los precios de transporte siguen siendo estimaciones de la ruta original y el descuento del 50 % para 2027 está pendiente de confirmación.
+
+## Administradores y turismo
+
+Añade [admin.rules](admin.rules) una vez dentro de `match /databases/{database}/documents`, antes de las dos llaves finales. Conserva los bloques de viajes y planificación. El permiso Administrador añade gestión de miembros e invitaciones al rol de editor. El propietario conserva su cuenta y nadie puede cambiar su propio rol desde la interfaz.
+
+Las visitas se agrupan por ciudad en el orden de la ruta. Los nombres se comparan ignorando tildes, espacios adicionales y mayúsculas. Las fichas sin ciudad se muestran juntas. La duración opcional se guarda en minutos. Los totales por ciudad suman únicamente duraciones conocidas.

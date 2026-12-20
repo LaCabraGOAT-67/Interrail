@@ -209,12 +209,36 @@ function places() {
   return title()+`<div class="columns"><div>${records(section)}</div><div class="stack">${panel('Para tener en cuenta','<p>'+tips[section]+'</p>'+ideas[section].map(i=>'<p>'+icon('check')+i+'</p>').join(''))}
     ${panel('Paradas de la ruta',stops.slice(0,-1).map(s=>line(esc(s.city),date(s.date)||nightsLabel(s.stay))).join(''))}</div></div>`;
 }
+function visitTime(minutes) {
+  const hours=Math.floor(minutes/60), rest=minutes%60;
+  return [hours && hours+' h',rest && rest+' min'].filter(Boolean).join(' ');
+}
+
+function visitsByCity(items,card) {
+  const key=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
+  const groups=new Map(stops.map(({city})=>[key(city),{city,rows:[]}]));
+  const unassigned={city:'Sin ciudad',rows:[]};
+  for(const item of items) {
+    const city=String(item.city||'').trim();
+    if(!city){unassigned.rows.push(item);continue;}
+    const id=key(city);
+    if(!groups.has(id)) groups.set(id,{city,rows:[]});
+    groups.get(id).rows.push(item);
+  }
+  return [...groups.values(),unassigned].filter(group=>group.rows.length).map(({city,rows})=>{
+    const total=rows.reduce((n,row)=>n+(Number(row.duration)||0),0);
+    const missing=rows.filter(row=>!Number(row.duration)).length;
+    const info=[rows.length+(rows.length===1?' visita':' visitas'),visitTime(total),missing?missing+' sin duración':''].filter(Boolean);
+    return `<details class="city-visits" open><summary>${esc(city)}<small>${info.join(' · ')}</small></summary>${rows.map(card).join('')}</details>`;
+  }).join('');
+}
 function records(kind) {
   const items = entries.filter(e=>e.kind===kind);
   const label = {tesoreria:'Gastos',alojamiento:'Alojamientos',turismo:'Visitas',comida:'Sitios y compras',ruta:'Billetes y reservas'}[kind];
-  const html = items.map(e=>`<article><div><b>${esc(e.title)}</b><small>${[e.city,e.person,e.day&&date(new Date(e.day+'T12:00Z')),e.state].filter(Boolean).map(esc).join(' · ')}</small>
+  const card = e=>`<article><div><b>${esc(e.title)}</b><small>${[kind==='turismo'?visitTime(+e.duration):e.city,e.person,e.day&&date(new Date(e.day+'T12:00Z')),e.state].filter(Boolean).map(esc).join(' · ')}</small>
     <p>${esc(e.note)}</p>${/^https?:\/\//i.test(e.link)?'<a href="'+esc(e.link)+'" rel="noopener noreferrer" target="_blank">Abrir enlace ↗</a>':''}</div>
-    <strong>${e.amount?money(+e.amount):''}</strong>${editable?action('record','Editar','pencil','soft',e.id):''}</article>`).join('');
+    <strong>${e.amount?money(+e.amount):''}</strong>${editable?action('record','Editar','pencil','soft',e.id):''}</article>`;
+  const html=kind==='turismo'?visitsByCity(items,card):items.map(card).join('');
   return panel(label,html||'<div class="empty">'+icon(sections[kind][1])+'<p>Aún no hay registros en esta sección.</p></div>',editable?action('record','Añadir','plus','primary-action'):'');
 }
 function team() {
@@ -307,10 +331,19 @@ function record(id) {
     field('day','Fecha',item.day,'date')+
     field('amount',paid?'Total pagado (€)':'Precio estimado (€)',item.amount,'number',paid?'min="0.01" step="0.01" required max="1000000"':amountAttrs)+
     (paid?field('person','Quién pagó',item.person,'text','required'):pick('state','Estado',{'Idea':'Idea','Pendiente':'Pendiente','Confirmado':'Confirmado'},item.state))+'</div>'+
+    (kind==='turismo'?`<fieldset class="duration"><legend>Duración de la visita (opcional)</legend><div class="fields">
+    ${field('hours','Horas',Math.floor(item.duration/60)||'','number','min="0" max="999" step="1" placeholder="0"')}
+    ${field('minutes','Minutos',item.duration%60||'','number','min="0" max="59" step="1" placeholder="0"')}</div></fieldset>`:'')+
     field('link','Enlace',item.link,'url','pattern="https?://.+" placeholder="https://"')+
     field('note','Notas',item.note)+
     '<datalist id="cities">'+options(Object.fromEntries(stops.map(s=>[s.city,s.city])))+'</datalist>',
-    values=>plan.save(key,{kind,...values}),id?()=>plan.save(key,null):null);
+    ({hours,minutes,...values})=>{
+      if(kind==='turismo'){
+        values.duration=Number(hours||0)*60+Number(minutes||0);
+        values.city=values.city.trim();
+      }
+      return plan.save(key,{kind,...values});
+    },id?()=>plan.save(key,null):null);
 }
 function assign(key) {
   const item = plan.items['team-'+key]||{};
